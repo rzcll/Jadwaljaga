@@ -1,0 +1,3526 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIM-JAGA PUSKESMAS | Sistem Informasi Manajemen Jadwal Jaga Puskesmas</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              850: '#131C31',
+              900: '#0F172A',
+              950: '#090D16',
+            },
+            emerald: {
+              550: '#0D9468',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (XLSX) for Excel Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-in {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 10mm;
+      }
+      body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        font-size: 10pt !important;
+      }
+      .no-print, #sidebar, #topbar, #toast-container, .modal-backdrop {
+        display: none !important;
+      }
+      #main-wrapper {
+        margin-left: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+      }
+      #print-area {
+        display: block !important;
+        width: 100% !important;
+      }
+      table {
+        border-collapse: collapse !important;
+        width: 100% !important;
+      }
+      th, td {
+        border: 1px solid #334155 !important;
+        padding: 4px 6px !important;
+        font-size: 8.5pt !important;
+      }
+      th {
+        background-color: #E2E8F0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500 selection:text-white">
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- PIN ADMIN UNLOCK MODAL -->
+  <div id="pin-modal" class="modal-backdrop fixed inset-0 z-[90] bg-navy-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200 animate-fade-in">
+      <div class="bg-gradient-to-r from-navy-900 via-navy-850 to-emerald-900 p-6 text-white relative">
+        <button type="button" onclick="closeModal('pin-modal')" class="absolute top-4 right-4 text-slate-300 hover:text-white p-1 rounded-lg hover:bg-white/10 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+        <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center mb-3 shadow-lg">
+          <i data-lucide="settings" class="w-6 h-6 text-emerald-400 animate-[spin_8s_linear_infinite]"></i>
+        </div>
+        <h2 class="text-lg font-display font-bold tracking-tight">Akses Menu Admin</h2>
+        <p class="text-xs text-emerald-300 mt-0.5">Masukkan PIN Administrator untuk membuka pengaturan & generator jadwal</p>
+      </div>
+      <form onsubmit="verifyAdminPin(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">PIN Keamanan Admin</label>
+          <input type="password" id="admin-pin-input" inputmode="numeric" maxlength="12" required placeholder="••••••" class="w-full text-center tracking-[0.5em] font-display font-extrabold text-xl rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/15 px-4 py-3 outline-none transition" />
+          <p id="pin-error-msg" class="hidden text-xs font-semibold text-rose-600 mt-2 flex items-center gap-1">
+            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> <span>PIN salah! Silakan coba kembali.</span>
+          </p>
+          <div class="mt-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-[11px] text-slate-600">
+            <span>Petunjuk PIN Default:</span>
+            <code class="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">123456</code>
+          </div>
+        </div>
+
+        <div class="pt-1 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeModal('pin-modal')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-50 transition">
+            Batal
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-md shadow-emerald-600/20 transition flex items-center gap-1.5">
+            <i data-lucide="unlock" class="w-4 h-4"></i>
+            <span>Buka Menu Admin</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- APP SHELL -->
+  <div class="min-h-screen flex bg-slate-50">
+
+    <!-- MOBILE SIDEBAR BACKDROP -->
+    <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-navy-950/60 backdrop-blur-xs z-40 hidden lg:hidden"></div>
+
+    <!-- SIDEBAR NAVIGATION -->
+    <aside id="sidebar" class="no-print fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-navy-900 text-slate-200 flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 border-r border-slate-800 shrink-0">
+      <!-- Brand Header -->
+      <div class="p-5 border-b border-slate-800/80 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-white shadow-lg shadow-emerald-600/30">
+            <i data-lucide="heart-pulse" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h1 class="font-display font-extrabold text-base tracking-tight text-white leading-none">SIM-JAGA</h1>
+            <span class="text-[11px] font-semibold tracking-wider text-emerald-400 uppercase">Puskesmas Terpadu</span>
+          </div>
+        </div>
+        <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Period & Sync Status Pill -->
+      <div class="px-4 pt-4 pb-2">
+        <div class="bg-navy-850 rounded-xl p-3 border border-slate-800">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+            <span>Periode Aktif</span>
+            <span id="db-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Mode Lokal
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="period-month" onchange="changePeriod()" class="bg-navy-900 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 border border-slate-700 focus:border-emerald-500 outline-none flex-1">
+              <option value="0">Januari</option>
+              <option value="1">Februari</option>
+              <option value="2">Maret</option>
+              <option value="3">April</option>
+              <option value="4">Mei</option>
+              <option value="5">Juni</option>
+              <option value="6">Juli</option>
+              <option value="7">Agustus</option>
+              <option value="8">September</option>
+              <option value="9">Oktober</option>
+              <option value="10">November</option>
+              <option value="11">Desember</option>
+            </select>
+            <select id="period-year" onchange="changePeriod()" class="bg-navy-900 text-white text-xs font-semibold rounded-lg px-2 py-1.5 border border-slate-700 focus:border-emerald-500 outline-none w-20">
+              <option value="2025">2025</option>
+              <option value="2026">2026</option>
+              <option value="2027">2027</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="flex-1 overflow-y-auto px-3 py-2 space-y-1 text-sm">
+        <div class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Akses Publik</div>
+        <button onclick="navigate('dashboard')" data-nav="dashboard" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Dashboard</span>
+        </button>
+        <button onclick="navigate('generator')" data-nav="generator" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          <span class="flex-1 text-left">Jadwal Jaga</span>
+          <span id="lock-indicator-nav" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-semibold">Disahkan</span>
+        </button>
+        <button onclick="navigate('cetak')" data-nav="cetak" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>Cetak & Ekspor</span>
+        </button>
+
+        <!-- LOCKED ADMIN TRIGGER (GEAR ICON) - SHOWN WHEN PUBLIC -->
+        <div id="admin-gear-trigger-wrapper" class="pt-4 mt-2 border-t border-slate-800/80">
+          <button onclick="openPinModal()" class="w-full group flex items-center justify-between px-3.5 py-3 rounded-xl bg-navy-850 hover:bg-slate-800 border border-slate-700/80 hover:border-emerald-500/50 text-slate-200 transition shadow-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-lg bg-slate-800 group-hover:bg-emerald-600/20 border border-slate-700 group-hover:border-emerald-500/40 flex items-center justify-center text-emerald-400 transition">
+                <i data-lucide="settings" class="w-4 h-4 group-hover:rotate-90 transition-transform duration-500"></i>
+              </div>
+              <div class="text-left">
+                <span class="block text-xs font-bold text-white">Menu Admin</span>
+                <span class="block text-[10px] text-slate-400">Klik & masukkan PIN</span>
+              </div>
+            </div>
+            <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-400"></i>
+          </button>
+        </div>
+
+        <!-- UNLOCKED ADMIN MENUS - SHOWN ONLY AFTER PIN VERIFICATION -->
+        <div id="admin-menu-container" class="hidden space-y-1 pt-3 mt-2 border-t border-slate-800/80 animate-fade-in">
+          <div class="px-3 pb-1 flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1">
+              <i data-lucide="settings" class="w-3 h-3"></i> Panel Administrator
+            </span>
+            <button onclick="lockAdminMenu()" title="Kunci Kembali Menu Admin" class="text-[10px] font-semibold text-amber-300 hover:text-amber-200 flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/30 transition">
+              <i data-lucide="lock" class="w-2.5 h-2.5"></i> Kunci
+            </button>
+          </div>
+
+          <button onclick="navigate('petugas')" data-nav="petugas" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>Manajemen Petugas</span>
+          </button>
+          <button onclick="navigate('jenis-jaga')" data-nav="jenis-jaga" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+            <span>Pengaturan Jenis Jaga</span>
+          </button>
+          <button onclick="navigate('libur')" data-nav="libur" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
+            <i data-lucide="calendar-off" class="w-4 h-4"></i>
+            <span>Hari Libur & Cuti</span>
+          </button>
+          <button onclick="navigate('aturan')" data-nav="aturan" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
+            <i data-lucide="scale" class="w-4 h-4"></i>
+            <span>Aturan Jadwal</span>
+          </button>
+          <button onclick="navigate('rekap')" data-nav="rekap" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            <span>Rekap & Pemerataan</span>
+          </button>
+          <button onclick="navigate('riwayat')" data-nav="riwayat" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
+            <i data-lucide="history" class="w-4 h-4"></i>
+            <span>Riwayat & Audit Log</span>
+          </button>
+          <button onclick="openSupabaseModal()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition">
+            <i data-lucide="database" class="w-4 h-4 text-emerald-400"></i>
+            <span>Pengaturan Sistem & PIN</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Active Access Status Footer -->
+      <div class="p-4 border-t border-slate-800 bg-navy-950/60">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="user-avatar" class="w-9 h-9 rounded-xl bg-slate-700 flex items-center justify-center font-bold text-white text-xs shrink-0">
+              PB
+            </div>
+            <div class="min-w-0">
+              <p id="current-user-name" class="text-xs font-bold text-white truncate">Akses Publik</p>
+              <p id="current-user-role-label" class="text-[11px] text-slate-400 font-medium">Lihat Jadwal & Cetak</p>
+            </div>
+          </div>
+          <button id="footer-admin-action-btn" onclick="handleFooterAdminButton()" title="Buka / Kunci Menu Admin" class="p-2 rounded-lg bg-slate-800 hover:bg-emerald-600 text-slate-300 hover:text-white transition">
+            <i id="footer-admin-icon" data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT WRAPPER -->
+    <div id="main-wrapper" class="flex-1 flex flex-col min-w-0">
+      <!-- TOP HEADER BAR -->
+      <header id="topbar" class="no-print sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="page-title" class="font-display font-bold text-lg sm:text-xl text-navy-900">Dashboard Jadwal</h2>
+              <span id="header-period-pill" class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Desember 2026
+              </span>
+            </div>
+            <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Ringkasan operasional & distribusi jaga petugas Puskesmas</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Validation Traffic Light Indicator -->
+          <button onclick="navigate('generator')" id="header-validation-badge" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Status Jadwal: Valid</span>
+          </button>
+
+          <!-- Lock Admin Button in Topbar when Admin is Active -->
+          <button onclick="lockAdminMenu()" id="topbar-lock-admin-btn" class="admin-only hidden px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Kunci Menu Admin</span>
+          </button>
+
+          <!-- Quick Generate CTA for Admin -->
+          <button onclick="quickGenerateAndNavigate()" id="topbar-generate-btn" class="admin-only hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-emerald-600/20 flex items-center gap-1.5 transition">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Generate Otomatis</span>
+            <span class="sm:hidden">Generate</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- DYNAMIC VIEWPORT CONTENT -->
+      <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-6">
+
+        <!-- ========================================================= -->
+        <!-- VIEW 1: DASHBOARD JADWAL                                  -->
+        <!-- ========================================================= -->
+        <section id="view-dashboard" class="view-section space-y-6 animate-fade-in">
+          <!-- Welcome Banner -->
+          <div class="bg-gradient-to-r from-navy-900 via-navy-850 to-emerald-900 rounded-2xl p-5 sm:p-6 text-white shadow-lg relative overflow-hidden">
+            <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 mb-2">
+                  <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Sistem Penjadwalan Tenaga Kesehatan Otomatis & Adil
+                </span>
+                <h3 class="text-xl sm:text-2xl font-display font-bold" id="dash-puskesmas-name">UPTD Puskesmas Sehat Sejahtera</h3>
+                <p class="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
+                  Kelola penugasan Jaga Poli, Jaga Skrining, Jaga UGD (Pagi/Sore/Malam), serta Jaga Sore/Malam dengan deteksi bentrok cerdas dan pemerataan beban kerja otomatis.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2 shrink-0">
+                <button onclick="navigate('generator')" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-xs sm:text-sm transition flex items-center gap-2 shadow-md">
+                  <i data-lucide="calendar-days" class="w-4 h-4"></i> Buka Jadwal Bulanan
+                </button>
+                <button onclick="navigate('cetak')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm border border-white/15 transition flex items-center gap-2">
+                  <i data-lucide="printer" class="w-4 h-4"></i> Cetak / Ekspor
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI Cards Grid (9 Required Metrics) -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4" id="dashboard-kpi-grid">
+            <!-- Populated dynamically via JS -->
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Bar Chart: Distribusi Jadwal per Petugas -->
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                  <h4 class="font-display font-bold text-base text-navy-900">Distribusi Jadwal Setiap Petugas</h4>
+                  <p class="text-xs text-slate-500">Perbandingan total penugasan jaga masing-masing tenaga kesehatan bulan ini</p>
+                </div>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700">Target: Merata</span>
+              </div>
+              <div class="h-72 w-full">
+                <canvas id="chart-staff-distribution"></canvas>
+              </div>
+            </div>
+
+            <!-- Doughnut Chart: Perbandingan Shift Pagi, Sore, Malam -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col">
+              <div class="mb-4">
+                <h4 class="font-display font-bold text-base text-navy-900">Proporsi Waktu Shift</h4>
+                <p class="text-xs text-slate-500">Distribusi jaga Pagi, Sore, dan Malam</p>
+              </div>
+              <div class="h-56 w-full flex-1 flex items-center justify-center">
+                <canvas id="chart-shift-ratio"></canvas>
+              </div>
+              <div id="shift-ratio-legend" class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 text-center text-xs"></div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Service Breakdown & Unscheduled/Alert Watchlist -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+              <h4 class="font-display font-bold text-base text-navy-900 mb-1">Pemerataan Beban Kerja per Jenis Pelayanan</h4>
+              <p class="text-xs text-slate-500 mb-4">Akumulasi slot terpenuhi vs kuota kebutuhan bulanan</p>
+              <div class="h-60 w-full">
+                <canvas id="chart-service-breakdown"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <div>
+                    <h4 class="font-display font-bold text-base text-navy-900">Ringkasan Validasi Cerdas & Petugas Belum Terjadwal</h4>
+                    <p class="text-xs text-slate-500">Pemantauan otomatis keseimbangan dan kesiapan jadwal</p>
+                  </div>
+                  <span id="dash-valid-pill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Valid</span>
+                </div>
+                <div id="dash-validation-summary" class="space-y-2.5 max-h-56 overflow-y-auto pr-1"></div>
+              </div>
+              <div class="pt-3 mt-3 border-t border-slate-100 flex justify-end">
+                <button onclick="navigate('generator')" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
+                  Lihat Tabel & Kalender Jadwal Lengkap <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 2: GENERATOR JADWAL OTOMATIS & 3 TAMPILAN JADWAL     -->
+        <!-- ========================================================= -->
+        <section id="view-generator" class="view-section hidden space-y-5 animate-fade-in">
+          <!-- Control Toolbar -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-4">
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="font-display font-bold text-lg text-navy-900">Jadwal Jaga Petugas Puskesmas</h3>
+                  <span id="schedule-lock-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Draft / Terbuka
+                  </span>
+                </div>
+                <p id="schedule-subtitle-mode" class="text-xs text-slate-500 mt-0.5">Tampilan publik jadwal jaga bulanan. Klik ikon roda gigi (Menu Admin) di sidebar untuk mengedit atau menyusun jadwal otomatis.</p>
+              </div>
+
+              <!-- Action Buttons (Generate, Regenerate, Simpan, Reset, Kunci) - ADMIN ONLY -->
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="runAutoGenerator(false)" id="btn-generate" class="admin-only hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition">
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Generate Jadwal Otomatis
+                </button>
+                <button onclick="runAutoGenerator(true)" id="btn-regenerate" class="admin-only hidden px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Regenerate Jadwal
+                </button>
+                <button onclick="saveScheduleToStorage()" id="btn-save-schedule" class="admin-only hidden px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition">
+                  <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan Jadwal
+                </button>
+                <button onclick="toggleLockSchedule()" id="btn-lock-schedule" class="admin-only hidden px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition">
+                  <i data-lucide="lock" class="w-3.5 h-3.5"></i> <span id="btn-lock-text">Kunci Jadwal</span>
+                </button>
+                <button onclick="confirmResetSchedule()" id="btn-reset-schedule" class="admin-only hidden px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Reset
+                </button>
+              </div>
+            </div>
+
+            <!-- Smart Validation Banner -->
+            <div id="smart-validation-box" class="rounded-xl p-3.5 border transition-all"></div>
+
+            <!-- View Mode Switcher & Duty Color Legend -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+              <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/80 self-start">
+                <button onclick="switchScheduleTab('table')" id="tab-sched-table" class="sched-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-white text-navy-900 shadow-xs">
+                  <i data-lucide="table" class="w-3.5 h-3.5 text-emerald-600"></i> Tampilan Tabel
+                </button>
+                <button onclick="switchScheduleTab('calendar')" id="tab-sched-calendar" class="sched-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-600 hover:text-navy-900">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-600"></i> Tampilan Kalender
+                </button>
+                <button onclick="switchScheduleTab('staff')" id="tab-sched-staff" class="sched-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-600 hover:text-navy-900">
+                  <i data-lucide="user-square-2" class="w-3.5 h-3.5 text-emerald-600"></i> Per Petugas
+                </button>
+              </div>
+
+              <!-- Color Legend -->
+              <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  <span class="w-2 h-2 rounded-full bg-emerald-600"></span> Jaga Poli
+                </span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-100 text-cyan-800 border border-cyan-200">
+                  <span class="w-2 h-2 rounded-full bg-cyan-600"></span> Jaga Skrining
+                </span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200">
+                  <span class="w-2 h-2 rounded-full bg-amber-600"></span> UGD Pagi
+                </span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 border border-orange-200">
+                  <span class="w-2 h-2 rounded-full bg-orange-600"></span> UGD Sore
+                </span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-200">
+                  <span class="w-2 h-2 rounded-full bg-rose-600"></span> UGD Malam
+                </span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200">
+                  <span class="w-2 h-2 rounded-full bg-indigo-600"></span> Jaga Sore/Malam
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW A: TAMPILAN TABEL -->
+          <div id="sched-view-table" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[1150px]">
+                <thead>
+                  <tr class="bg-navy-900 text-white text-[11px] uppercase tracking-wider">
+                    <th class="py-3 px-3 font-semibold w-24">Tanggal</th>
+                    <th class="py-3 px-2.5 font-semibold w-24">Hari</th>
+                    <th class="py-3 px-3 font-semibold bg-emerald-900/60">Jaga Poli</th>
+                    <th class="py-3 px-3 font-semibold bg-cyan-900/60">Jaga Skrining</th>
+                    <th class="py-3 px-3 font-semibold bg-amber-900/50">UGD Pagi</th>
+                    <th class="py-3 px-3 font-semibold bg-orange-900/50">UGD Sore</th>
+                    <th class="py-3 px-3 font-semibold bg-rose-900/50">UGD Malam</th>
+                    <th class="py-3 px-3 font-semibold bg-indigo-900/60">Jaga Sore</th>
+                    <th class="py-3 px-3 font-semibold bg-purple-900/60">Jaga Malam</th>
+                    <th class="py-3 px-3 font-semibold">Petugas Libur / Cuti</th>
+                    <th class="py-3 px-3 font-semibold">Keterangan</th>
+                    <th class="py-3 px-2.5 font-semibold text-center admin-only w-16">Edit</th>
+                  </tr>
+                </thead>
+                <tbody id="schedule-table-body" class="divide-y divide-slate-200 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW B: TAMPILAN KALENDER -->
+          <div id="sched-view-calendar" class="hidden bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs">
+            <div class="grid grid-cols-7 gap-2 text-center text-xs font-bold text-slate-600 pb-2 border-b border-slate-200">
+              <div>Senin</div>
+              <div>Selasa</div>
+              <div>Rabu</div>
+              <div>Kamis</div>
+              <div>Jumat</div>
+              <div class="text-emerald-700">Sabtu</div>
+              <div class="text-rose-600">Minggu</div>
+            </div>
+            <div id="schedule-calendar-grid" class="grid grid-cols-1 sm:grid-cols-7 gap-2 pt-2"></div>
+          </div>
+
+          <!-- SUB-VIEW C: TAMPILAN PER PETUGAS -->
+          <div id="sched-view-staff" class="hidden bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 class="font-display font-bold text-base text-navy-900">Matriks Jadwal Per Petugas (1 Bulan)</h4>
+                <p class="text-xs text-slate-500">Kode: <b class="text-emerald-700">PL</b>=Poli, <b class="text-cyan-700">SK</b>=Skrining, <b class="text-amber-700">UP</b>=UGD Pagi, <b class="text-orange-700">US</b>=UGD Sore, <b class="text-rose-700">UM</b>=UGD Malam, <b class="text-indigo-700">JS</b>=Jaga Sore, <b class="text-purple-700">JM</b>=Jaga Malam, <b class="text-slate-500">L/C</b>=Libur/Cuti</p>
+              </div>
+              <input type="text" id="matrix-search-staff" oninput="renderStaffMatrixView()" placeholder="Cari nama petugas..." class="px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 outline-none w-full sm:w-64" />
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse text-[11px]" id="staff-matrix-table"></table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 3: MANAJEMEN PETUGAS                                 -->
+        <!-- ========================================================= -->
+        <section id="view-petugas" class="view-section hidden space-y-5 animate-fade-in">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="font-display font-bold text-lg text-navy-900">Manajemen Data Petugas Puskesmas</h3>
+              <p class="text-xs text-slate-500">Kelola profil tenaga medis & paramedis, status aktif, serta pengelompokan kompetensi jaga</p>
+            </div>
+            <button onclick="openEmployeeModal()" class="admin-only px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-2 self-start sm:self-auto transition">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Petugas Baru
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3" id="employee-group-summary"></div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex flex-col md:flex-row gap-3">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5"></i>
+              <input type="text" id="filter-emp-search" oninput="renderEmployeesView()" placeholder="Cari nama, NIP, jabatan, atau unit kerja..." class="w-full pl-10 pr-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-emerald-500" />
+            </div>
+            <select id="filter-emp-service" onchange="renderEmployeesView()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none bg-white">
+              <option value="ALL">Semua Kelompok Pelayanan</option>
+              <option value="POLI">Kompetensi Jaga Poli</option>
+              <option value="SKRINING">Kompetensi Jaga Skrining</option>
+              <option value="UGD">Kompetensi Jaga UGD</option>
+              <option value="SORE_MALAM">Kompetensi Jaga Sore/Malam</option>
+            </select>
+            <select id="filter-emp-category" onchange="renderEmployeesView()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none bg-white">
+              <option value="ALL">Semua Kategori Profesi</option>
+              <option value="Dokter">Dokter</option>
+              <option value="Perawat">Perawat</option>
+              <option value="Bidan">Bidan</option>
+              <option value="Tenaga Kesehatan Lainnya">Tenaga Kesehatan Lainnya</option>
+            </select>
+            <select id="filter-emp-status" onchange="renderEmployeesView()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none bg-white">
+              <option value="ALL">Semua Status</option>
+              <option value="ACTIVE">Aktif</option>
+              <option value="INACTIVE">Nonaktif</option>
+            </select>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[850px]">
+                <thead>
+                  <tr class="bg-navy-900 text-white text-[11px] uppercase tracking-wider">
+                    <th class="py-3 px-4">Nama Lengkap & NIP</th>
+                    <th class="py-3 px-3">Jabatan / Profesi</th>
+                    <th class="py-3 px-3">Unit Kerja</th>
+                    <th class="py-3 px-3">Kategori</th>
+                    <th class="py-3 px-3">Kelompok Kompetensi Jaga</th>
+                    <th class="py-3 px-3 text-center">Status</th>
+                    <th class="py-3 px-4 text-right admin-only">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="employees-table-body" class="divide-y divide-slate-200 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 4: PENGATURAN JENIS JAGA                             -->
+        <!-- ========================================================= -->
+        <section id="view-jenis-jaga" class="view-section hidden space-y-5 animate-fade-in">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="font-display font-bold text-lg text-navy-900">Pengaturan Kebutuhan Jenis Jaga & Kelompok Petugas</h3>
+              <p class="text-xs text-slate-500">Sesuaikan jumlah petugas per hari/shift secara dinamis. Generator otomatis langsung mengikuti perubahan ini.</p>
+            </div>
+            <button onclick="saveDutySettings()" class="admin-only px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i> Simpan Pengaturan Jaga
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- A. JAGA POLI -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+              <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <i data-lucide="stethoscope" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="font-display font-bold text-base text-navy-900">A. Jaga Poli</h4>
+                  <p class="text-xs text-slate-500">Pelayanan poliklinik rawat jalan harian</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Jumlah Petugas per Hari</label>
+                  <input type="number" min="0" max="20" id="set-poli-quota" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold text-navy-900 outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Hari Pelayanan Aktif</label>
+                  <div class="flex flex-wrap gap-1.5" id="set-poli-days"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-xs font-semibold text-slate-700">Petugas Diperbolehkan Jaga Poli</label>
+                  <button type="button" onclick="toggleAllEligible('POLI')" class="text-[11px] font-semibold text-emerald-700 hover:underline">Pilih Semua / Reset</button>
+                </div>
+                <div id="eligible-list-POLI" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200"></div>
+              </div>
+            </div>
+
+            <!-- B. JAGA SKRINING -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+              <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
+                <div class="w-10 h-10 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center">
+                  <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="font-display font-bold text-base text-navy-900">B. Jaga Skrining</h4>
+                  <p class="text-xs text-slate-500">Pelayanan triase awal & skrining kesehatan pasien</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Jumlah Petugas per Hari</label>
+                  <input type="number" min="0" max="20" id="set-skrining-quota" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold text-navy-900 outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Hari Pelayanan Aktif</label>
+                  <div class="flex flex-wrap gap-1.5" id="set-skrining-days"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-xs font-semibold text-slate-700">Petugas Diperbolehkan Jaga Skrining</label>
+                  <button type="button" onclick="toggleAllEligible('SKRINING')" class="text-[11px] font-semibold text-cyan-700 hover:underline">Pilih Semua / Reset</button>
+                </div>
+                <div id="eligible-list-SKRINING" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200"></div>
+              </div>
+            </div>
+
+            <!-- C. JAGA UGD -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+              <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <i data-lucide="ambulance" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="font-display font-bold text-base text-navy-900">C. Jaga UGD (3 Shift 24 Jam)</h4>
+                  <p class="text-xs text-slate-500">Pengaturan kuota terpisah untuk Shift Pagi, Sore, dan Malam</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-3 text-xs">
+                <div>
+                  <label class="block font-semibold text-amber-800 mb-1">UGD Pagi</label>
+                  <input type="number" min="0" max="15" id="set-ugd-pagi" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold text-navy-900 outline-none focus:border-amber-500" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-orange-800 mb-1">UGD Sore</label>
+                  <input type="number" min="0" max="15" id="set-ugd-sore" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold text-navy-900 outline-none focus:border-orange-500" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-rose-800 mb-1">UGD Malam</label>
+                  <input type="number" min="0" max="15" id="set-ugd-malam" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold text-navy-900 outline-none focus:border-rose-500" />
+                </div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-xs font-semibold text-slate-700">Petugas Kompetensi UGD</label>
+                  <button type="button" onclick="toggleAllEligible('UGD')" class="text-[11px] font-semibold text-amber-700 hover:underline">Pilih Semua / Reset</button>
+                </div>
+                <div id="eligible-list-UGD" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200"></div>
+              </div>
+            </div>
+
+            <!-- D. JAGA SORE / MALAM -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+              <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                  <i data-lucide="moon-star" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="font-display font-bold text-base text-navy-900">D. Jaga Sore / Malam (Rawat Inap & PONED)</h4>
+                  <p class="text-xs text-slate-500">Pelayanan jaga lanjutan di luar jam poliklinik reguler</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label class="block font-semibold text-indigo-800 mb-1">Petugas Jaga Sore</label>
+                  <input type="number" min="0" max="15" id="set-sm-sore" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold text-navy-900 outline-none focus:border-indigo-500" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-purple-800 mb-1">Petugas Jaga Malam</label>
+                  <input type="number" min="0" max="15" id="set-sm-malam" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold text-navy-900 outline-none focus:border-purple-500" />
+                </div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-xs font-semibold text-slate-700">Petugas Kelompok Sore / Malam</label>
+                  <button type="button" onclick="toggleAllEligible('SORE_MALAM')" class="text-[11px] font-semibold text-indigo-700 hover:underline">Pilih Semua / Reset</button>
+                </div>
+                <div id="eligible-list-SORE_MALAM" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 5: PENGATURAN HARI LIBUR & KETERSEDIAAN PETUGAS      -->
+        <!-- ========================================================= -->
+        <section id="view-libur" class="view-section hidden space-y-6 animate-fade-in">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Hari Libur Nasional & Cuti Bersama -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+              <div>
+                <h3 class="font-display font-bold text-base text-navy-900">Hari Libur Nasional & Cuti Bersama</h3>
+                <p class="text-xs text-slate-500">Pada tanggal libur nasional/cuti bersama, layanan Poli & Skrining otomatis diliburkan sementara UGD tetap berjalan.</p>
+              </div>
+              <form onsubmit="addHoliday(event)" class="admin-only grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <input type="date" id="holiday-date" required class="rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none" />
+                <select id="holiday-type" class="rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none">
+                  <option value="LIBUR_NASIONAL">Libur Nasional</option>
+                  <option value="CUTI_BERSAMA">Cuti Bersama</option>
+                </select>
+                <div class="flex gap-2">
+                  <input type="text" id="holiday-desc" required placeholder="Keterangan libur..." class="rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none flex-1 min-w-0" />
+                  <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shrink-0">Tambah</button>
+                </div>
+              </form>
+              <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-navy-900 text-white text-[11px]">
+                    <tr>
+                      <th class="py-2.5 px-3">Tanggal</th>
+                      <th class="py-2.5 px-3">Jenis</th>
+                      <th class="py-2.5 px-3">Keterangan</th>
+                      <th class="py-2.5 px-3 text-right admin-only">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="holidays-table-body" class="divide-y divide-slate-200"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Cuti, Izin, & Tugas Khusus Program Petugas -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+              <div>
+                <h3 class="font-display font-bold text-base text-navy-900">Jadwal Cuti, Izin & Tugas Program Petugas</h3>
+                <p class="text-xs text-slate-500">Petugas yang tercatat cuti, izin, atau tugas khusus luar gedung tidak akan dijadwalkan jaga pada tanggal tersebut.</p>
+              </div>
+              <form onsubmit="addAvailabilityException(event)" class="admin-only space-y-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select id="avail-emp-id" required class="rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none"></select>
+                  <select id="avail-type" class="rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none">
+                    <option value="CUTI">Cuti Tahunan / Melahirkan</option>
+                    <option value="IZIN">Izin / Sakit</option>
+                    <option value="TUGAS_PROGRAM">Tugas Khusus / Program Luar Gedung</option>
+                    <option value="TIDAK_TERSEDIA">Tidak Tersedia</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <input type="date" id="avail-start" required class="rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none" />
+                  <input type="date" id="avail-end" required class="rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none" />
+                  <div class="flex gap-2">
+                    <input type="text" id="avail-note" placeholder="Catatan..." class="rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none flex-1 min-w-0" />
+                    <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shrink-0">Simpan</button>
+                  </div>
+                </div>
+              </form>
+              <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-navy-900 text-white text-[11px]">
+                    <tr>
+                      <th class="py-2.5 px-3">Petugas</th>
+                      <th class="py-2.5 px-3">Status</th>
+                      <th class="py-2.5 px-3">Rentang Tanggal</th>
+                      <th class="py-2.5 px-3">Keterangan</th>
+                      <th class="py-2.5 px-3 text-right admin-only">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="availability-table-body" class="divide-y divide-slate-200"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 6: PENGATURAN ATURAN JADWAL                          -->
+        <!-- ========================================================= -->
+        <section id="view-aturan" class="view-section hidden space-y-5 animate-fade-in">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="font-display font-bold text-lg text-navy-900">Aturan Pembagian Jadwal & Istirahat Petugas</h3>
+              <p class="text-xs text-slate-500">Aktifkan, nonaktifkan, atau ubah parameter batasan shift untuk algoritma penyusunan jadwal otomatis.</p>
+            </div>
+            <button onclick="saveDutyRules()" class="admin-only px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition">
+              <i data-lucide="save" class="w-4 h-4"></i> Simpan Aturan Jadwal
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="rules-cards-container"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 7: REKAP & PEMERATAAN JADWAL                         -->
+        <!-- ========================================================= -->
+        <section id="view-rekap" class="view-section hidden space-y-5 animate-fade-in">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="fairness-kpi-row"></div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="font-display font-bold text-base text-navy-900">Rekapitulasi & Analisis Pemerataan Beban Kerja Petugas</h3>
+                <p class="text-xs text-slate-500">Deteksi otomatis petugas dengan beban jaga berlebih atau kurang dibandingkan rata-rata tim</p>
+              </div>
+              <button onclick="exportExcelWorkbook()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 self-start transition">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Unduh Rekap Excel
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[900px]">
+                <thead>
+                  <tr class="bg-navy-900 text-white text-[11px] uppercase tracking-wider">
+                    <th class="py-3 px-4">Nama Petugas</th>
+                    <th class="py-3 px-3">Unit / Profesi</th>
+                    <th class="py-3 px-2.5 text-center">Jaga Pagi</th>
+                    <th class="py-3 px-2.5 text-center">Jaga Sore</th>
+                    <th class="py-3 px-2.5 text-center">Jaga Malam</th>
+                    <th class="py-3 px-2.5 text-center bg-emerald-900">Total Jaga</th>
+                    <th class="py-3 px-2.5 text-center">Hari Libur/Cuti</th>
+                    <th class="py-3 px-2.5 text-center">Tugas Program</th>
+                    <th class="py-3 px-4">Indikator Pemerataan</th>
+                  </tr>
+                </thead>
+                <tbody id="rekap-table-body" class="divide-y divide-slate-200 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 8: CETAK & EKSPOR RESMI PUSKESMAS                    -->
+        <!-- ========================================================= -->
+        <section id="view-cetak" class="view-section hidden space-y-5 animate-fade-in">
+          <div class="no-print bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h3 class="font-display font-bold text-lg text-navy-900">Cetak Papan Pengumuman & Ekspor Dokumen</h3>
+                <p class="text-xs text-slate-500">Format siap tempel papan pengumuman Puskesmas lengkap dengan Kop Surat & kolom pengesahan Kepala Puskesmas</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold flex items-center gap-2 transition shadow-xs">
+                  <i data-lucide="printer" class="w-4 h-4"></i> Cetak / Save PDF
+                </button>
+                <button onclick="exportExcelWorkbook()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-2 transition shadow-xs">
+                  <i data-lucide="download" class="w-4 h-4"></i> Download Excel (.xlsx)
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Jenis Cetak Jadwal</label>
+                <select id="print-filter-mode" onchange="renderPrintPreview()" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none">
+                  <option value="ALL">Jadwal Bulanan Lengkap (Semua Layanan)</option>
+                  <option value="POLI">Khusus Jaga Poli</option>
+                  <option value="SKRINING">Khusus Jaga Skrining</option>
+                  <option value="UGD">Khusus Jaga UGD (Pagi/Sore/Malam)</option>
+                  <option value="SORE_MALAM">Khusus Jaga Sore / Malam</option>
+                  <option value="INDIVIDUAL">Jadwal Per Petugas (Individu)</option>
+                </select>
+              </div>
+              <div id="print-individual-wrapper" class="hidden">
+                <label class="block font-semibold text-slate-700 mb-1">Pilih Petugas</label>
+                <select id="print-employee-select" onchange="renderPrintPreview()" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nama Puskesmas (Kop)</label>
+                <input type="text" id="kop-puskesmas" oninput="updateKopInfo()" class="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nama & NIP Kepala Puskesmas</label>
+                <input type="text" id="kop-kepala" oninput="updateKopInfo()" class="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- OFFICIAL PRINTABLE DOCUMENT SHEET -->
+          <div id="print-area" class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-5">
+            <div class="border-b-4 border-double border-slate-900 pb-4 text-center space-y-1">
+              <p class="text-xs font-bold uppercase tracking-widest text-slate-600">PEMERINTAH KABUPATEN / KOTA • DINAS KESEHATAN</p>
+              <h2 id="preview-kop-title" class="text-xl font-display font-extrabold uppercase text-slate-900">UPTD PUSKESMAS SEHAT SEJAHTERA</h2>
+              <p class="text-xs text-slate-600">Jl. Kesehatan Terpadu No. 10 • Layanan Gawat Darurat 24 Jam & Rawat Jalan</p>
+            </div>
+
+            <div class="text-center">
+              <h3 id="preview-doc-heading" class="font-display font-bold text-base uppercase underline">JADWAL JAGA PETUGAS PUSKESMAS</h3>
+              <p id="preview-doc-period" class="text-xs font-semibold text-slate-700 mt-0.5">Periode: Desember 2026</p>
+            </div>
+
+            <div id="print-table-container" class="overflow-x-auto"></div>
+
+            <div class="pt-6 grid grid-cols-2 gap-8 text-xs text-slate-800">
+              <div>
+                <p class="font-semibold mb-1">Catatan Ketentuan Jaga:</p>
+                <ul class="list-disc pl-4 space-y-0.5 text-[11px] text-slate-600">
+                  <li>Petugas wajib hadir 15 menit sebelum pergantian shift dimulai.</li>
+                  <li>Pertukaran jadwal antarpetugas wajib sepengetahuan Koordinator Pelayanan.</li>
+                  <li>Jadwal ini telah diverifikasi sistem bebas bentrok & sesuai kuota pelayanan.</li>
+                </ul>
+              </div>
+              <div class="text-center">
+                <p id="preview-sign-date">Ditetapkan pada: 1 Desember 2026</p>
+                <p class="font-bold mt-0.5">Mengetahui & Mengesahkan,</p>
+                <p class="font-bold">Kepala UPTD Puskesmas</p>
+                <div class="h-16"></div>
+                <p id="preview-kepala-name" class="font-bold underline">dr. H. Ahmad Fauzi, M.Kes</p>
+                <p id="preview-kepala-nip" class="text-[11px] text-slate-600">NIP. 19780412 200501 1 008</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 9: RIWAYAT & AUDIT LOG                               -->
+        <!-- ========================================================= -->
+        <section id="view-riwayat" class="view-section hidden space-y-5 animate-fade-in">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+            <h3 class="font-display font-bold text-lg text-navy-900">Riwayat & Audit Log Perubahan Jadwal</h3>
+            <p class="text-xs text-slate-500">Catatan kronologis penyusunan, pengeditan manual, penguncian, dan perubahan aturan jadwal</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-navy-900 text-white text-[11px] uppercase tracking-wider">
+                    <th class="py-3 px-4">Waktu</th>
+                    <th class="py-3 px-3">Periode</th>
+                    <th class="py-3 px-3">Aktivitas</th>
+                    <th class="py-3 px-3">Pengguna</th>
+                    <th class="py-3 px-4">Detail Perubahan</th>
+                  </tr>
+                </thead>
+                <tbody id="history-table-body" class="divide-y divide-slate-200 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: TAMBAH / EDIT PETUGAS                            -->
+  <!-- ========================================================= -->
+  <div id="employee-modal" class="modal-backdrop fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 animate-fade-in">
+      <div class="px-5 py-4 bg-navy-900 text-white flex items-center justify-between">
+        <h3 id="emp-modal-title" class="font-display font-bold text-base">Tambah Petugas Puskesmas</h3>
+        <button onclick="closeModal('employee-modal')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveEmployeeForm(event)" class="p-5 space-y-3.5 text-xs">
+        <input type="hidden" id="emp-id" />
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Nama Lengkap & Gelar *</label>
+          <input type="text" id="emp-name" required placeholder="Contoh: Ns. Siti Aminah, S.Kep" class="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">NIP (Opsional)</label>
+            <input type="text" id="emp-nip" placeholder="19900101 201503 2 001" class="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Kategori Petugas *</label>
+            <select id="emp-category" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none focus:border-emerald-500">
+              <option value="Dokter">Dokter</option>
+              <option value="Perawat">Perawat</option>
+              <option value="Bidan">Bidan</option>
+              <option value="Tenaga Kesehatan Lainnya">Tenaga Kesehatan Lainnya</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Jabatan / Profesi *</label>
+            <input type="text" id="emp-position" required placeholder="Contoh: Perawat Terampil" class="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Unit Kerja *</label>
+            <input type="text" id="emp-unit" required placeholder="Contoh: UGD / Poli Umum" class="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1.5">Kompetensi / Kelompok Pelayanan Jaga *</label>
+          <div class="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" value="POLI" class="emp-comp-cb rounded text-emerald-600" /> <span>Jaga Poli</span></label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" value="SKRINING" class="emp-comp-cb rounded text-emerald-600" /> <span>Jaga Skrining</span></label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" value="UGD" class="emp-comp-cb rounded text-emerald-600" /> <span>Jaga UGD</span></label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" value="SORE_MALAM" class="emp-comp-cb rounded text-emerald-600" /> <span>Jaga Sore / Malam</span></label>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Status Ketersediaan</label>
+          <select id="emp-active" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white outline-none">
+            <option value="true">Aktif (Dapat Dijadwalkan)</option>
+            <option value="false">Nonaktif</option>
+          </select>
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('employee-modal')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Simpan Data Petugas</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: EDIT MANUAL JADWAL HARIAN + VALIDASI BENTROK     -->
+  <!-- ========================================================= -->
+  <div id="edit-day-modal" class="modal-backdrop fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 animate-fade-in">
+      <div class="px-5 py-4 bg-navy-900 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="edit-day-title" class="font-display font-bold text-base">Edit Jadwal Tanggal</h3>
+          <p class="text-[11px] text-emerald-300">Validasi bentrok shift & status cuti berjalan otomatis secara real-time</p>
+        </div>
+        <button onclick="closeModal('edit-day-modal')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-xs flex-1" id="edit-day-body"></div>
+      <div id="edit-day-conflict-alert" class="hidden mx-5 mb-3 p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs"></div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
+        <button type="button" onclick="closeModal('edit-day-modal')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold text-xs">Batal</button>
+        <button type="button" onclick="applyManualDayEdit()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs">Simpan Perubahan Tanggal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: SUPABASE CONFIG, UBAH PIN ADMIN & SQL SCHEMA     -->
+  <!-- ========================================================= -->
+  <div id="supabase-modal" class="modal-backdrop fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 animate-fade-in">
+      <div class="px-5 py-4 bg-gradient-to-r from-navy-900 to-emerald-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="settings" class="w-5 h-5 text-emerald-400"></i>
+          <div>
+            <h3 class="font-display font-bold text-base">Pengaturan Sistem, PIN Admin & Database Supabase</h3>
+            <p class="text-[11px] text-emerald-300">Ubah PIN keamanan Menu Admin, hubungkan Supabase, atau salin skema SQL</p>
+          </div>
+        </div>
+        <button onclick="closeModal('supabase-modal')" class="text-slate-300 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 text-xs flex-1">
+        <!-- Change Admin PIN Form -->
+        <div class="bg-emerald-50/60 p-4 rounded-xl border border-emerald-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-sm text-navy-900 flex items-center gap-1.5">
+              <i data-lucide="key-round" class="w-4 h-4 text-emerald-700"></i> 1. Ubah PIN Keamanan Menu Admin
+            </h4>
+            <span class="text-[11px] text-emerald-800 font-medium">PIN Aktif Saat Ini: <code id="current-pin-display" class="font-mono font-bold bg-white px-1.5 py-0.5 rounded border border-emerald-200">123456</code></span>
+          </div>
+          <form onsubmit="updateAdminPin(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">PIN Baru (4 - 12 Angka)</label>
+              <input type="text" id="new-admin-pin" inputmode="numeric" pattern="[0-9]{4,12}" required placeholder="Contoh: 654321" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 outline-none focus:border-emerald-500 font-mono" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Konfirmasi PIN Baru</label>
+              <input type="text" id="confirm-admin-pin" inputmode="numeric" pattern="[0-9]{4,12}" required placeholder="Ulangi PIN baru" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 outline-none focus:border-emerald-500 font-mono" />
+            </div>
+            <div>
+              <button type="submit" class="w-full px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">Simpan PIN Baru</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Connection Form -->
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <h4 class="font-bold text-sm text-navy-900">2. Koneksi Project Supabase</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Supabase Project URL</label>
+              <input type="url" id="sb-url" placeholder="https://xyzcompany.supabase.co" class="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Supabase Anon Public Key</label>
+              <input type="password" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] text-slate-500">Jika kosong, aplikasi berjalan otomatis dalam Mode Lokal (LocalStorage).</span>
+            <div class="flex gap-2">
+              <button type="button" onclick="disconnectSupabase()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100">Putuskan</button>
+              <button type="button" onclick="connectSupabase()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Hubungkan & Sinkronisasi</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SQL Schema & RLS Script -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-sm text-navy-900">3. Skema Tabel PostgreSQL & Row Level Security (SQL Editor)</h4>
+            <button type="button" onclick="copySqlSchema()" class="px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white font-semibold flex items-center gap-1.5">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin SQL Schema
+            </button>
+          </div>
+          <textarea id="supabase-sql-code" readonly rows="12" class="w-full font-mono text-[11px] bg-navy-950 text-emerald-300 p-3.5 rounded-xl border border-slate-700 outline-none"></textarea>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+        <button onclick="closeModal('supabase-modal')" class="px-4 py-2 rounded-xl bg-slate-800 text-white font-semibold text-xs">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION JAVASCRIPT ENGINE                             -->
+  <!-- ========================================================= -->
+  <script>
+    // =========================================================================
+    // 0. KONFIGURASI SUPABASE LANGSUNG DI DALAM KODE (UNTUK DEPLOY GITHUB PAGES)
+    // =========================================================================
+    // Isi SUPABASE_URL dan SUPABASE_ANON_KEY di bawah ini sebelum upload ke GitHub
+    // agar semua perangkat yang membuka GitHub Pages otomatis terhubung ke database!
+    const SUPABASE_CONFIG = {
+      SUPABASE_URL: 'https://rfibuqcqzrdanffrducg.supabase.co', // Ganti dengan Project URL Supabase Anda
+      SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJmaWJ1cWNxenJkYW5mZnJkdWNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMDUwOTcsImV4cCI6MjExMjg4MTA5N30.KyeDfvup1zeApuTXxnN4kwhpaozcWDU8pMcwsuX93iY',  // Ganti dengan Anon Public Key Supabase Anda
+      STATE_TABLE: 'simjaga_cloud_state',                  // Tabel penyimpanan state terpusat
+      STATE_ROW_ID: 'puskesmas_utama'
+    };
+
+    function hasEmbeddedSupabaseConfig() {
+      return (
+        SUPABASE_CONFIG.SUPABASE_URL &&
+        !SUPABASE_CONFIG.SUPABASE_URL.includes('YOUR-PROJECT-ID') &&
+        SUPABASE_CONFIG.SUPABASE_ANON_KEY &&
+        !SUPABASE_CONFIG.SUPABASE_ANON_KEY.includes('YOUR-SUPABASE-ANON-PUBLIC-KEY')
+      );
+    }
+
+    // =========================================================================
+    // 1. SUPABASE SQL SCHEMA DEFINITION (10 REQUIRED TABLES + CLOUD SYNC + RLS)
+    // =========================================================================
+    const SUPABASE_DDL_SQL = `-- SIM-JAGA PUSKESMAS: Skema Database PostgreSQL & Row Level Security (RLS)
+-- Jalankan script ini pada Supabase SQL Editor sebelum deploy ke GitHub Pages
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- Tabel Sinkronisasi Utama Aplikasi (Memastikan data sinkron di semua perangkat GitHub Pages)
+CREATE TABLE IF NOT EXISTS public.simjaga_cloud_state (
+  id TEXT PRIMARY KEY,
+  payload JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.simjaga_cloud_state ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read cloud state" ON public.simjaga_cloud_state FOR SELECT USING (true);
+CREATE POLICY "Public upsert cloud state" ON public.simjaga_cloud_state FOR INSERT WITH CHECK (true);
+CREATE POLICY "Public update cloud state" ON public.simjaga_cloud_state FOR UPDATE USING (true);
+
+CREATE TABLE IF NOT EXISTS public.users (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  auth_uid UUID UNIQUE,
+  email TEXT UNIQUE NOT NULL,
+  full_name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('ADMIN', 'USER')) DEFAULT 'USER',
+  employee_id UUID,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.employees (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  full_name TEXT NOT NULL,
+  nip TEXT,
+  position TEXT NOT NULL,
+  work_unit TEXT NOT NULL,
+  category TEXT NOT NULL,
+  competencies TEXT[] DEFAULT '{}',
+  is_active BOOLEAN DEFAULT TRUE,
+  priority_weight INT DEFAULT 1,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.duty_types (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  shift_name TEXT NOT NULL,
+  color_code TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.duty_settings (
+  duty_type_id TEXT PRIMARY KEY REFERENCES public.duty_types(id) ON DELETE CASCADE,
+  quota_per_day INT NOT NULL DEFAULT 1,
+  active_days INT[] DEFAULT '{1,2,3,4,5,6}',
+  eligible_employee_ids UUID[] DEFAULT '{}',
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.duty_rules (
+  id TEXT PRIMARY KEY,
+  rule_name TEXT NOT NULL,
+  description TEXT,
+  numeric_value INT DEFAULT 1,
+  is_active BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS public.employee_availability (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  employee_id UUID REFERENCES public.employees(id) ON DELETE CASCADE,
+  status_type TEXT NOT NULL CHECK (status_type IN ('CUTI', 'IZIN', 'TUGAS_PROGRAM', 'TIDAK_TERSEDIA')),
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.holidays (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  holiday_date DATE UNIQUE NOT NULL,
+  holiday_type TEXT NOT NULL,
+  description TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.schedules (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  period_year INT NOT NULL,
+  period_month INT NOT NULL,
+  is_locked BOOLEAN DEFAULT FALSE,
+  status TEXT DEFAULT 'DRAFT',
+  created_by TEXT,
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(period_year, period_month)
+);
+
+CREATE TABLE IF NOT EXISTS public.schedule_assignments (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  schedule_id UUID REFERENCES public.schedules(id) ON DELETE CASCADE,
+  duty_date DATE NOT NULL,
+  duty_type_id TEXT REFERENCES public.duty_types(id),
+  employee_id UUID REFERENCES public.employees(id) ON DELETE CASCADE,
+  notes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS public.schedule_history (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  period_label TEXT NOT NULL,
+  action_type TEXT NOT NULL,
+  actor_name TEXT NOT NULL,
+  details TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.duty_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.duty_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.duty_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.employee_availability ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.holidays ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.schedule_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.schedule_history ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Read access for authenticated users" ON public.schedules FOR SELECT USING (true);
+CREATE POLICY "Admin full access schedules" ON public.schedules FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.users WHERE auth_uid = auth.uid() AND role = 'ADMIN')
+);
+CREATE POLICY "Read access assignments" ON public.schedule_assignments FOR SELECT USING (true);
+CREATE POLICY "Admin full access assignments" ON public.schedule_assignments FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.users WHERE auth_uid = auth.uid() AND role = 'ADMIN')
+);`;
+
+    // =========================================================================
+    // 2. APPLICATION STATE & DEFAULT REALISTIC PUSKESMAS DATASET
+    // =========================================================================
+    const STORAGE_KEY = 'SIMJAGA_PUSKESMAS_STATE_V1';
+    let supabaseClient = null;
+    let charts = {};
+    let currentEditingDate = null;
+    let currentActiveView = 'dashboard';
+    const ADMIN_ONLY_VIEWS = ['petugas', 'jenis-jaga', 'libur', 'aturan', 'rekap', 'riwayat'];
+
+    const MONTH_NAMES = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+    function buildDefaultState() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const ym = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+      const defaultEmployees = [
+        { id: 'emp-01', name: 'dr. Rina Marlina', nip: '19860514 201402 2 001', position: 'Dokter Umum Madya', unit: 'Poli Umum & UGD', category: 'Dokter', competencies: ['POLI', 'UGD'], active: true, priority: true },
+        { id: 'emp-02', name: 'dr. Bagus Pratama', nip: '19900821 201803 1 004', position: 'Dokter Umum Pertama', unit: 'UGD & Rawat Inap', category: 'Dokter', competencies: ['POLI', 'UGD'], active: true, priority: false },
+        { id: 'emp-03', name: 'drg. Anisa Putri', nip: '19891103 201704 2 002', position: 'Dokter Gigi', unit: 'Poli Gigi & Skrining', category: 'Dokter', competencies: ['POLI', 'SKRINING'], active: true, priority: false },
+        { id: 'emp-04', name: 'Ns. Hendra Wijaya, S.Kep', nip: '19870319 201101 1 006', position: 'Perawat Penyelia', unit: 'UGD 24 Jam', category: 'Perawat', competencies: ['UGD', 'SORE_MALAM'], active: true, priority: true },
+        { id: 'emp-05', name: 'Ns. Dewi Kartika, S.Kep', nip: '19910712 201602 2 003', position: 'Perawat Ahli Pertama', unit: 'UGD & Poli Umum', category: 'Perawat', competencies: ['POLI', 'UGD', 'SORE_MALAM'], active: true, priority: false },
+        { id: 'emp-06', name: 'Ns. Fajar Ramadhan, S.Kep', nip: '19930228 201903 1 002', position: 'Perawat Terampil', unit: 'UGD 24 Jam', category: 'Perawat', competencies: ['UGD', 'SORE_MALAM'], active: true, priority: false },
+        { id: 'emp-07', name: 'Rizky Hidayat, A.Md.Kep', nip: '19940915 202012 1 005', position: 'Perawat Pelaksana', unit: 'Rawat Inap & UGD', category: 'Perawat', competencies: ['UGD', 'SORE_MALAM'], active: true, priority: false },
+        { id: 'emp-08', name: 'Siti Nurhaliza, A.Md.Kep', nip: '19920410 201803 2 007', position: 'Perawat Mahir', unit: 'Poli Umum & Skrining', category: 'Perawat', competencies: ['POLI', 'SKRINING', 'SORE_MALAM'], active: true, priority: false },
+        { id: 'emp-09', name: 'Yuni Astuti, A.Md.Kep', nip: '19901222 201503 2 004', position: 'Perawat Penyelia', unit: 'Poli Lansia & PTM', category: 'Perawat', competencies: ['POLI', 'SKRINING'], active: true, priority: false },
+        { id: 'emp-10', name: 'Bdn. Sri Wahyuni, S.Tr.Keb', nip: '19850608 200902 2 005', position: 'Bidan Koordinator', unit: 'KIA / KB & PONED', category: 'Bidan', competencies: ['POLI', 'SORE_MALAM'], active: true, priority: true },
+        { id: 'emp-11', name: 'Lestari Handayani, A.Md.Keb', nip: '19911014 201704 2 008', position: 'Bidan Terampil', unit: 'PONED & Rawat Inap', category: 'Bidan', competencies: ['POLI', 'UGD', 'SORE_MALAM'], active: true, priority: false },
+        { id: 'emp-12', name: 'Novi Rahmawati, A.Md.Keb', nip: '19940529 202012 2 009', position: 'Bidan Pelaksana', unit: 'PONED & Skrining', category: 'Bidan', competencies: ['SKRINING', 'SORE_MALAM'], active: true, priority: false },
+        { id: 'emp-13', name: 'Maya Indriani, A.Md.Keb', nip: '19950817 202203 2 004', position: 'Bidan Pelaksana', unit: 'KIA & PONED', category: 'Bidan', competencies: ['POLI', 'SORE_MALAM'], active: true, priority: false },
+        { id: 'emp-14', name: 'Apt. Dimas Saputra, S.Farm', nip: '19920118 201903 1 003', position: 'Apoteker Ahli Pertama', unit: 'Farmasi & Skrining', category: 'Tenaga Kesehatan Lainnya', competencies: ['SKRINING', 'POLI'], active: true, priority: false },
+        { id: 'emp-15', name: 'Eko Prasetyo, A.Md.AK', nip: '19931125 201903 1 006', position: 'Pranata Labkes', unit: 'Laboratorium & Skrining', category: 'Tenaga Kesehatan Lainnya', competencies: ['SKRINING'], active: true, priority: false },
+        { id: 'emp-16', name: 'Ratna Sari, A.Md.Gz', nip: '19940304 202012 2 002', position: 'Nutrisionis', unit: 'Gizi & Skrining', category: 'Tenaga Kesehatan Lainnya', competencies: ['SKRINING', 'POLI'], active: true, priority: false }
+      ];
+
+      return {
+        adminPin: '123456',
+        currentUser: {
+          role: 'PUBLIC',
+          name: 'Akses Publik',
+          employeeId: null
+        },
+        period: { year, month },
+        kop: {
+          puskesmas: 'UPTD PUSKESMAS SEHAT SEJAHTERA',
+          kepala: 'dr. H. Ahmad Fauzi, M.Kes | NIP. 19780412 200501 1 008'
+        },
+        employees: defaultEmployees,
+        dutySettings: {
+          POLI: { quota: 2, activeDays: [1, 2, 3, 4, 5, 6], eligibleIds: ['emp-01', 'emp-03', 'emp-05', 'emp-08', 'emp-09', 'emp-10', 'emp-13', 'emp-14', 'emp-16'] },
+          SKRINING: { quota: 2, activeDays: [1, 2, 3, 4, 5, 6], eligibleIds: ['emp-03', 'emp-08', 'emp-09', 'emp-12', 'emp-14', 'emp-15', 'emp-16'] },
+          UGD_PAGI: { quota: 2, activeDays: [0, 1, 2, 3, 4, 5, 6], eligibleIds: ['emp-01', 'emp-02', 'emp-04', 'emp-05', 'emp-06', 'emp-07', 'emp-11'] },
+          UGD_SORE: { quota: 2, activeDays: [0, 1, 2, 3, 4, 5, 6], eligibleIds: ['emp-02', 'emp-04', 'emp-05', 'emp-06', 'emp-07', 'emp-11'] },
+          UGD_MALAM: { quota: 2, activeDays: [0, 1, 2, 3, 4, 5, 6], eligibleIds: ['emp-02', 'emp-04', 'emp-05', 'emp-06', 'emp-07', 'emp-11'] },
+          JAGA_SORE: { quota: 1, activeDays: [0, 1, 2, 3, 4, 5, 6], eligibleIds: ['emp-04', 'emp-05', 'emp-06', 'emp-07', 'emp-08', 'emp-10', 'emp-11', 'emp-12', 'emp-13'] },
+          JAGA_MALAM: { quota: 1, activeDays: [0, 1, 2, 3, 4, 5, 6], eligibleIds: ['emp-04', 'emp-05', 'emp-06', 'emp-07', 'emp-10', 'emp-11', 'emp-12', 'emp-13'] }
+        },
+        rules: [
+          { id: 'MAX_PER_WEEK', name: 'Maksimal Jaga per Minggu', desc: 'Membatasi jumlah shift jaga maksimal setiap petugas dalam 1 minggu kalender.', value: 5, active: true },
+          { id: 'MAX_NIGHT_MONTH', name: 'Maksimal Jaga Malam per Bulan', desc: 'Mencegah petugas mendapatkan shift malam (UGD Malam / Jaga Malam) terlalu sering.', value: 6, active: true },
+          { id: 'REST_AFTER_NIGHT', name: 'Hari Libur Wajib Setelah Jaga Malam', desc: 'Jumlah hari istirahat/libur setelah petugas menjalankan shift malam.', value: 1, active: true },
+          { id: 'NO_DOUBLE_SHIFT', name: 'Anti Bentrok Shift & UGD Pagi vs Poli/Skrining', desc: 'Melarang petugas memiliki 2 shift pada hari/waktu bersamaan.', value: 1, active: true },
+          { id: 'FAIR_DISTRIBUTION', name: 'Prioritas Pemerataan Beban Kerja', desc: 'Memprioritaskan petugas dengan total jaga paling sedikit untuk mengisi slot berikutnya.', value: 1, active: true },
+          { id: 'PRIORITY_STAFF', name: 'Prioritas Petugas Koordinator/Tertentu', desc: 'Memberikan bobot prioritas penempatan awal bagi petugas bertanda prioritas.', value: 1, active: false }
+        ],
+        holidays: [
+          { id: 'hol-1', date: `${ym}-25`, type: 'LIBUR_NASIONAL', desc: 'Hari Libur Nasional' }
+        ],
+        availability: [
+          { id: 'av-1', empId: 'emp-03', type: 'CUTI', start: `${ym}-10`, end: `${ym}-12`, note: 'Cuti Tahunan' },
+          { id: 'av-2', empId: 'emp-15', type: 'TUGAS_PROGRAM', start: `${ym}-16`, end: `${ym}-17`, note: 'Posyandu & Penyuluhan Desa' }
+        ],
+        schedules: {},
+        history: [
+          { id: 'hist-init', time: new Date().toLocaleString('id-ID'), period: `${MONTH_NAMES[month]} ${year}`, action: 'INISIALISASI', actor: 'Sistem SIM-JAGA', details: 'Memuat data master 16 tenaga kesehatan Puskesmas.' }
+        ],
+        supabaseConfig: {
+          url: hasEmbeddedSupabaseConfig() ? SUPABASE_CONFIG.SUPABASE_URL : '',
+          anonKey: hasEmbeddedSupabaseConfig() ? SUPABASE_CONFIG.SUPABASE_ANON_KEY : ''
+        }
+      };
+    }
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const def = buildDefaultState();
+          // Always start in PUBLIC mode until PIN is entered in current session
+          return {
+            ...def,
+            ...parsed,
+            currentUser: { role: 'PUBLIC', name: 'Akses Publik', employeeId: null }
+          };
+        }
+      } catch (err) {
+        console.error('Error loading state:', err);
+      }
+      return buildDefaultState();
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        syncToSupabaseIfConnected();
+      } catch (err) {
+        console.error('Error saving state:', err);
+      }
+    }
+
+    // =========================================================================
+    // 3. SUPABASE CONNECTION & CLOUD SYNC (GITHUB PAGES READY)
+    // =========================================================================
+    async function initSupabaseOnBoot() {
+      document.getElementById('supabase-sql-code').value = SUPABASE_DDL_SQL;
+
+      // Prioritaskan konfigurasi tertanam di kode (SUPABASE_CONFIG), lalu fallback ke localStorage
+      const url = hasEmbeddedSupabaseConfig()
+        ? SUPABASE_CONFIG.SUPABASE_URL.trim()
+        : (appState.supabaseConfig?.url || '').trim();
+      const anonKey = hasEmbeddedSupabaseConfig()
+        ? SUPABASE_CONFIG.SUPABASE_ANON_KEY.trim()
+        : (appState.supabaseConfig?.anonKey || '').trim();
+
+      if (url && anonKey && window.supabase) {
+        try {
+          supabaseClient = window.supabase.createClient(url, anonKey);
+          appState.supabaseConfig = { url, anonKey };
+          document.getElementById('sb-url').value = url;
+          document.getElementById('sb-key').value = anonKey;
+          updateDbStatusBadge(true);
+          await pullFromSupabaseCloud();
+        } catch (e) {
+          console.warn('Supabase init fallback ke lokal:', e);
+          updateDbStatusBadge(false);
+        }
+      } else {
+        updateDbStatusBadge(false);
+      }
+    }
+
+    async function pullFromSupabaseCloud() {
+      if (!supabaseClient) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from(SUPABASE_CONFIG.STATE_TABLE)
+          .select('payload')
+          .eq('id', SUPABASE_CONFIG.STATE_ROW_ID)
+          .maybeSingle();
+
+        if (!error && data && data.payload) {
+          const currentRole = appState.currentUser;
+          appState = {
+            ...buildDefaultState(),
+            ...data.payload,
+            currentUser: currentRole,
+            supabaseConfig: appState.supabaseConfig
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+          refreshAllUI();
+        }
+      } catch (err) {
+        // Tetap berjalan mulus dengan data lokal jika tabel belum dibuat
+      }
+    }
+
+    function updateDbStatusBadge(connected) {
+      const badge = document.getElementById('db-status-badge');
+      if (!badge) return;
+      if (connected) {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Supabase Aktif';
+      } else {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Mode Lokal';
+      }
+    }
+
+    async function connectSupabase() {
+      const url = document.getElementById('sb-url').value.trim();
+      const key = document.getElementById('sb-key').value.trim();
+      if (!url || !key) {
+        showToast('Masukkan Supabase Project URL dan Anon Key terlebih dahulu.', 'warning');
+        return;
+      }
+      try {
+        supabaseClient = window.supabase.createClient(url, key);
+        appState.supabaseConfig = { url, anonKey: key };
+        persistState();
+        updateDbStatusBadge(true);
+        showToast('Terhubung ke Supabase! Data otomatis tersinkronisasi.', 'success');
+        closeModal('supabase-modal');
+      } catch (err) {
+        showToast('Gagal menghubungkan ke Supabase: ' + err.message, 'error');
+      }
+    }
+
+    function disconnectSupabase() {
+      supabaseClient = null;
+      appState.supabaseConfig = { url: '', anonKey: '' };
+      document.getElementById('sb-url').value = '';
+      document.getElementById('sb-key').value = '';
+      persistState();
+      updateDbStatusBadge(false);
+      showToast('Koneksi Supabase diputuskan. Beralih ke penyimpanan lokal.', 'info');
+    }
+
+    async function syncToSupabaseIfConnected() {
+      if (!supabaseClient) return;
+      try {
+        // 1. Simpan state lengkap ke tabel simjaga_cloud_state agar sinkron lintas perangkat di GitHub Pages
+        const stateSnapshot = { ...appState };
+        delete stateSnapshot.currentUser;
+        delete stateSnapshot.supabaseConfig;
+
+        await supabaseClient.from(SUPABASE_CONFIG.STATE_TABLE).upsert({
+          id: SUPABASE_CONFIG.STATE_ROW_ID,
+          payload: stateSnapshot,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'id' });
+
+        // 2. Sinkronkan metadata periode ke tabel schedules
+        const periodKey = getPeriodKey();
+        const sched = appState.schedules[periodKey];
+        if (sched) {
+          await supabaseClient.from('schedules').upsert({
+            period_year: appState.period.year,
+            period_month: appState.period.month + 1,
+            is_locked: sched.locked,
+            status: sched.locked ? 'LOCKED' : 'ACTIVE',
+            created_by: appState.currentUser.name,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'period_year,period_month' });
+        }
+      } catch (err) {
+        // Ignore jika tabel belum dibuat di SQL Editor
+      }
+    }
+
+    function copySqlSchema() {
+      const textarea = document.getElementById('supabase-sql-code');
+      textarea.select();
+      document.execCommand('copy');
+      showToast('Skema SQL & RLS Supabase berhasil disalin ke clipboard!', 'success');
+    }
+
+    // =========================================================================
+    // 4. HELPER UTILITIES (DATES, PERIODS, LOOKUPS)
+    // =========================================================================
+    function getPeriodKey() {
+      return `${appState.period.year}-${String(appState.period.month + 1).padStart(2, '0')}`;
+    }
+
+    function getPeriodLabel() {
+      return `${MONTH_NAMES[appState.period.month]} ${appState.period.year}`;
+    }
+
+    function getDaysInPeriod(year, month) {
+      const date = new Date(year, month, 1);
+      const days = [];
+      while (date.getMonth() === month) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        days.push({
+          dateStr: `${y}-${m}-${d}`,
+          dayNum: date.getDate(),
+          dow: date.getDay(),
+          dayName: DAY_NAMES[date.getDay()]
+        });
+        date.setDate(date.getDate() + 1);
+      }
+      return days;
+    }
+
+    function getEmployeeById(id) {
+      return appState.employees.find(e => e.id === id) || null;
+    }
+
+    function getEmployeeShortName(id) {
+      const emp = getEmployeeById(id);
+      return emp ? emp.name : '-';
+    }
+
+    function getRuleValue(ruleId, fallback) {
+      const r = appState.rules.find(x => x.id === ruleId);
+      if (!r || !r.active) return null;
+      return r.value;
+    }
+
+    function isRuleActive(ruleId) {
+      const r = appState.rules.find(x => x.id === ruleId);
+      return r ? r.active : false;
+    }
+
+    function getHolidayForDate(dateStr) {
+      return appState.holidays.find(h => h.date === dateStr) || null;
+    }
+
+    function getEmployeeUnavailability(empId, dateStr) {
+      return appState.availability.find(a => a.empId === empId && dateStr >= a.start && dateStr <= a.end) || null;
+    }
+
+    function ensureCurrentPeriodSchedule() {
+      const key = getPeriodKey();
+      if (!appState.schedules[key]) {
+        const days = getDaysInPeriod(appState.period.year, appState.period.month);
+        const dayMap = {};
+        days.forEach(d => {
+          dayMap[d.dateStr] = {
+            POLI: [],
+            SKRINING: [],
+            UGD_PAGI: [],
+            UGD_SORE: [],
+            UGD_MALAM: [],
+            JAGA_SORE: [],
+            JAGA_MALAM: [],
+            note: ''
+          };
+        });
+        appState.schedules[key] = { locked: false, days: dayMap };
+      }
+      return appState.schedules[key];
+    }
+
+    function addHistoryLog(action, details) {
+      appState.history.unshift({
+        id: 'hist-' + Date.now(),
+        time: new Date().toLocaleString('id-ID'),
+        period: getPeriodLabel(),
+        action,
+        actor: `${appState.currentUser.name} (${appState.currentUser.role})`,
+        details
+      });
+      if (appState.history.length > 100) appState.history.pop();
+    }
+
+    // =========================================================================
+    // 5. AUTOMATIC SCHEDULE GENERATOR ALGORITHM (FAIR & CONFLICT-FREE)
+    // =========================================================================
+    function generateScheduleInternal(isRegenerate = false, silent = false) {
+      const sched = ensureCurrentPeriodSchedule();
+      const { year, month } = appState.period;
+      const days = getDaysInPeriod(year, month);
+      const activeEmployees = appState.employees.filter(e => e.active);
+
+      if (activeEmployees.length === 0) {
+        if (!silent) showToast('Tidak ada petugas aktif! Aktifkan petugas terlebih dahulu.', 'error');
+        return;
+      }
+
+      const stats = {};
+      activeEmployees.forEach(e => {
+        stats[e.id] = {
+          total: 0,
+          nightCount: 0,
+          weeklyCounts: {},
+          lastNightDayIndex: -99,
+          assignedDates: new Set()
+        };
+      });
+
+      const maxPerWeek = getRuleValue('MAX_PER_WEEK', 99);
+      const maxNightMonth = getRuleValue('MAX_NIGHT_MONTH', 99);
+      const restAfterNight = getRuleValue('REST_AFTER_NIGHT', 0);
+      const antiDouble = isRuleActive('NO_DOUBLE_SHIFT');
+      const fairDist = isRuleActive('FAIR_DISTRIBUTION');
+      const usePriority = isRuleActive('PRIORITY_STAFF');
+
+      const newDays = {};
+      let unfulfilledSlots = 0;
+
+      function pickCandidates(dutyKey, dateStr, dayIndex, dow, quota, alreadyAssignedToday) {
+        const setting = appState.dutySettings[dutyKey];
+        if (!setting || quota <= 0) return [];
+        if (!setting.activeDays.includes(dow)) return [];
+
+        const isNightShift = (dutyKey === 'UGD_MALAM' || dutyKey === 'JAGA_MALAM');
+        const weekIdx = Math.floor(dayIndex / 7);
+
+        let pool = activeEmployees.filter(emp => {
+          if (!setting.eligibleIds.includes(emp.id)) return false;
+          if (getEmployeeUnavailability(emp.id, dateStr)) return false;
+          if (antiDouble && alreadyAssignedToday.has(emp.id)) return false;
+
+          const st = stats[emp.id];
+          if (restAfterNight > 0 && (dayIndex - st.lastNightDayIndex) <= restAfterNight) return false;
+          if (maxPerWeek !== null && (st.weeklyCounts[weekIdx] || 0) >= maxPerWeek) return false;
+          if (isNightShift && maxNightMonth !== null && st.nightCount >= maxNightMonth) return false;
+
+          return true;
+        });
+
+        pool.sort((a, b) => {
+          const sa = stats[a.id];
+          const sb = stats[b.id];
+
+          if (isNightShift && sa.nightCount !== sb.nightCount) {
+            return sa.nightCount - sb.nightCount;
+          }
+          if (fairDist && sa.total !== sb.total) {
+            return sa.total - sb.total;
+          }
+          if (usePriority && a.priority !== b.priority) {
+            return a.priority ? -1 : 1;
+          }
+          return Math.random() - 0.5;
+        });
+
+        const chosen = pool.slice(0, quota);
+        if (chosen.length < quota) {
+          unfulfilledSlots += (quota - chosen.length);
+        }
+
+        chosen.forEach(emp => {
+          const st = stats[emp.id];
+          st.total += 1;
+          st.weeklyCounts[weekIdx] = (st.weeklyCounts[weekIdx] || 0) + 1;
+          st.assignedDates.add(dateStr);
+          alreadyAssignedToday.add(emp.id);
+          if (isNightShift) {
+            st.nightCount += 1;
+            st.lastNightDayIndex = dayIndex;
+          }
+        });
+
+        return chosen.map(e => e.id);
+      }
+
+      days.forEach((dayObj, idx) => {
+        const { dateStr, dow } = dayObj;
+        const holiday = getHolidayForDate(dateStr);
+        const isSunday = dow === 0;
+        const isNonPoliDay = Boolean(holiday) || isSunday;
+
+        const assignedToday = new Set();
+
+        const ugdMalam = pickCandidates('UGD_MALAM', dateStr, idx, dow, appState.dutySettings.UGD_MALAM.quota, assignedToday);
+        const jagaMalam = pickCandidates('JAGA_MALAM', dateStr, idx, dow, appState.dutySettings.JAGA_MALAM.quota, assignedToday);
+        const ugdPagi = pickCandidates('UGD_PAGI', dateStr, idx, dow, appState.dutySettings.UGD_PAGI.quota, assignedToday);
+        const ugdSore = pickCandidates('UGD_SORE', dateStr, idx, dow, appState.dutySettings.UGD_SORE.quota, assignedToday);
+        const jagaSore = pickCandidates('JAGA_SORE', dateStr, idx, dow, appState.dutySettings.JAGA_SORE.quota, assignedToday);
+
+        const poli = isNonPoliDay
+          ? []
+          : pickCandidates('POLI', dateStr, idx, dow, appState.dutySettings.POLI.quota, assignedToday);
+
+        const skrining = isNonPoliDay
+          ? []
+          : pickCandidates('SKRINING', dateStr, idx, dow, appState.dutySettings.SKRINING.quota, assignedToday);
+
+        let note = '';
+        if (holiday) note = `${holiday.desc} (Poli/Skrining Libur)`;
+        else if (isSunday) note = 'Hari Minggu (Layanan UGD & Rawat Inap)';
+
+        newDays[dateStr] = {
+          POLI: poli,
+          SKRINING: skrining,
+          UGD_PAGI: ugdPagi,
+          UGD_SORE: ugdSore,
+          UGD_MALAM: ugdMalam,
+          JAGA_SORE: jagaSore,
+          JAGA_MALAM: jagaMalam,
+          note
+        };
+      });
+
+      sched.days = newDays;
+      if (!silent) {
+        addHistoryLog(
+          isRegenerate ? 'REGENERATE OTOMATIS' : 'GENERATE OTOMATIS',
+          `Jadwal ${getPeriodLabel()} disusun otomatis. Slot belum terpenuhi: ${unfulfilledSlots}.`
+        );
+      }
+      persistState();
+      refreshAllUI();
+
+      if (!silent) {
+        if (unfulfilledSlots > 0) {
+          showToast(`Jadwal selesai disusun dengan ${unfulfilledSlots} slot belum terpenuhi. Cek panel validasi!`, 'warning');
+        } else {
+          showToast(`Jadwal ${getPeriodLabel()} berhasil disusun secara adil & bebas bentrok!`, 'success');
+        }
+      }
+    }
+
+    function runAutoGenerator(isRegenerate = false) {
+      if (appState.currentUser.role !== 'ADMIN') {
+        openPinModal();
+        return;
+      }
+      const sched = ensureCurrentPeriodSchedule();
+      if (sched.locked) {
+        showToast('Jadwal bulan ini terkunci! Buka kunci terlebih dahulu untuk meng-generate ulang.', 'warning');
+        return;
+      }
+      generateScheduleInternal(isRegenerate, false);
+    }
+
+    function quickGenerateAndNavigate() {
+      navigate('generator');
+      runAutoGenerator(false);
+    }
+
+    function saveScheduleToStorage() {
+      if (appState.currentUser.role !== 'ADMIN') return;
+      addHistoryLog('SIMPAN JADWAL', `Menyimpan perubahan jadwal periode ${getPeriodLabel()}.`);
+      persistState();
+      refreshAllUI();
+      showToast('Jadwal berhasil disimpan secara permanen!', 'success');
+    }
+
+    function toggleLockSchedule() {
+      if (appState.currentUser.role !== 'ADMIN') return;
+      const sched = ensureCurrentPeriodSchedule();
+      sched.locked = !sched.locked;
+      addHistoryLog(
+        sched.locked ? 'KUNCI JADWAL' : 'BUKA KUNCI JADWAL',
+        `Status jadwal ${getPeriodLabel()} diubah menjadi ${sched.locked ? 'TERKUNCI (DISAHKAN)' : 'TERBUKA'}.`
+      );
+      persistState();
+      refreshAllUI();
+      showToast(sched.locked ? 'Jadwal dikunci & disahkan!' : 'Kunci jadwal dibuka kembali.', 'info');
+    }
+
+    function confirmResetSchedule() {
+      if (appState.currentUser.role !== 'ADMIN') return;
+      const sched = ensureCurrentPeriodSchedule();
+      if (sched.locked) {
+        showToast('Buka kunci jadwal terlebih dahulu sebelum mereset.', 'warning');
+        return;
+      }
+      delete appState.schedules[getPeriodKey()];
+      ensureCurrentPeriodSchedule();
+      addHistoryLog('RESET JADWAL', `Mengosongkan seluruh jadwal periode ${getPeriodLabel()}.`);
+      persistState();
+      refreshAllUI();
+      showToast('Jadwal bulan ini telah direset.', 'info');
+    }
+
+    // =========================================================================
+    // 6. SMART VALIDATION ENGINE (HIJAU / KUNING / MERAH)
+    // =========================================================================
+    function validateCurrentSchedule() {
+      const sched = ensureCurrentPeriodSchedule();
+      const days = getDaysInPeriod(appState.period.year, appState.period.month);
+      const activeEmployees = appState.employees.filter(e => e.active);
+
+      const errors = [];
+      const warnings = [];
+
+      const empDutyCounts = {};
+      activeEmployees.forEach(e => { empDutyCounts[e.id] = 0; });
+
+      let totalUnfulfilled = 0;
+      let totalConflicts = 0;
+      let prevNightSet = new Set();
+
+      days.forEach((dayObj) => {
+        const { dateStr, dayNum, dow } = dayObj;
+        const d = sched.days[dateStr] || {};
+        const holiday = getHolidayForDate(dateStr);
+        const isNonPoliDay = Boolean(holiday) || dow === 0;
+
+        const allSlotsToday = [
+          ...(d.POLI || []),
+          ...(d.SKRINING || []),
+          ...(d.UGD_PAGI || []),
+          ...(d.UGD_SORE || []),
+          ...(d.UGD_MALAM || []),
+          ...(d.JAGA_SORE || []),
+          ...(d.JAGA_MALAM || [])
+        ];
+
+        const seenToday = new Set();
+        allSlotsToday.forEach(empId => {
+          if (empDutyCounts[empId] !== undefined) empDutyCounts[empId]++;
+          if (seenToday.has(empId)) {
+            totalConflicts++;
+            errors.push(`Tgl ${dayNum}: ${getEmployeeShortName(empId)} memiliki jadwal ganda/bentrok.`);
+          }
+          seenToday.add(empId);
+
+          const unavail = getEmployeeUnavailability(empId, dateStr);
+          if (unavail) {
+            totalConflicts++;
+            errors.push(`Tgl ${dayNum}: ${getEmployeeShortName(empId)} dijadwalkan padahal sedang ${unavail.type} (${unavail.note || '-'}).`);
+          }
+
+          if (isRuleActive('REST_AFTER_NIGHT') && prevNightSet.has(empId)) {
+            totalConflicts++;
+            errors.push(`Tgl ${dayNum}: ${getEmployeeShortName(empId)} bertugas tanpa jeda libur setelah jaga malam sebelumnya.`);
+          }
+        });
+
+        prevNightSet = new Set([...(d.UGD_MALAM || []), ...(d.JAGA_MALAM || [])]);
+
+        const checks = [
+          { key: 'POLI', label: 'Jaga Poli', skip: isNonPoliDay },
+          { key: 'SKRINING', label: 'Jaga Skrining', skip: isNonPoliDay },
+          { key: 'UGD_PAGI', label: 'UGD Pagi', skip: false },
+          { key: 'UGD_SORE', label: 'UGD Sore', skip: false },
+          { key: 'UGD_MALAM', label: 'UGD Malam', skip: false },
+          { key: 'JAGA_SORE', label: 'Jaga Sore', skip: false },
+          { key: 'JAGA_MALAM', label: 'Jaga Malam', skip: false }
+        ];
+
+        checks.forEach(c => {
+          if (c.skip) return;
+          const setting = appState.dutySettings[c.key];
+          if (!setting || !setting.activeDays.includes(dow)) return;
+          const assignedLen = (d[c.key] || []).length;
+          if (assignedLen < setting.quota) {
+            totalUnfulfilled += (setting.quota - assignedLen);
+          }
+        });
+      });
+
+      if (totalUnfulfilled > 0) {
+        warnings.push(`Terdapat ${totalUnfulfilled} slot kebutuhan jaga yang belum terisi penuh.`);
+      }
+
+      const unscheduledStaff = activeEmployees.filter(e => empDutyCounts[e.id] === 0);
+      if (unscheduledStaff.length > 0) {
+        warnings.push(`${unscheduledStaff.length} petugas aktif belum mendapatkan jadwal (${unscheduledStaff.map(e => e.name.split(',')[0]).join(', ')}).`);
+      }
+
+      const counts = Object.values(empDutyCounts);
+      const maxLoad = counts.length ? Math.max(...counts) : 0;
+      const minLoad = counts.length ? Math.min(...counts) : 0;
+      if (maxLoad > 0 && (maxLoad - minLoad) > 4) {
+        warnings.push(`Selisih beban jaga tertinggi (${maxLoad}x) dan terendah (${minLoad}x) cukup lebar.`);
+      }
+
+      let status = 'GREEN';
+      if (errors.length > 0) status = 'RED';
+      else if (warnings.length > 0) status = 'YELLOW';
+
+      return {
+        status,
+        errors,
+        warnings,
+        totalUnfulfilled,
+        totalConflicts,
+        unscheduledStaff,
+        empDutyCounts
+      };
+    }
+
+    // =========================================================================
+    // 7. ANALYTICS & REKAP COMPUTATION
+    // =========================================================================
+    function computeMonthlyAnalytics() {
+      const sched = ensureCurrentPeriodSchedule();
+      const days = getDaysInPeriod(appState.period.year, appState.period.month);
+      const activeEmployees = appState.employees.filter(e => e.active);
+      const validation = validateCurrentSchedule();
+
+      let totalShifts = 0;
+      let countPoli = 0;
+      let countSkrining = 0;
+      let countUGD = 0;
+      let countSoreMalam = 0;
+      let countPagi = 0;
+      let countSore = 0;
+      let countMalam = 0;
+
+      const perEmp = {};
+      activeEmployees.forEach(emp => {
+        perEmp[emp.id] = {
+          emp,
+          pagi: 0,
+          sore: 0,
+          malam: 0,
+          total: 0,
+          liburCuti: 0,
+          tugasProgram: 0
+        };
+      });
+
+      days.forEach(dayObj => {
+        const { dateStr, dow } = dayObj;
+        const d = sched.days[dateStr] || {};
+        const holiday = getHolidayForDate(dateStr);
+
+        const pList = d.POLI || [];
+        const sList = d.SKRINING || [];
+        const upList = d.UGD_PAGI || [];
+        const usList = d.UGD_SORE || [];
+        const umList = d.UGD_MALAM || [];
+        const jsList = d.JAGA_SORE || [];
+        const jmList = d.JAGA_MALAM || [];
+
+        countPoli += pList.length;
+        countSkrining += sList.length;
+        countUGD += (upList.length + usList.length + umList.length);
+        countSoreMalam += (jsList.length + jmList.length);
+
+        countPagi += (pList.length + sList.length + upList.length);
+        countSore += (usList.length + jsList.length);
+        countMalam += (umList.length + jmList.length);
+
+        totalShifts += (pList.length + sList.length + upList.length + usList.length + umList.length + jsList.length + jmList.length);
+
+        const assignedToday = new Set();
+
+        [...pList, ...sList, ...upList].forEach(id => {
+          if (perEmp[id]) { perEmp[id].pagi++; perEmp[id].total++; assignedToday.add(id); }
+        });
+        [...usList, ...jsList].forEach(id => {
+          if (perEmp[id]) { perEmp[id].sore++; perEmp[id].total++; assignedToday.add(id); }
+        });
+        [...umList, ...jmList].forEach(id => {
+          if (perEmp[id]) { perEmp[id].malam++; perEmp[id].total++; assignedToday.add(id); }
+        });
+
+        activeEmployees.forEach(emp => {
+          const unavail = getEmployeeUnavailability(emp.id, dateStr);
+          if (unavail) {
+            if (unavail.type === 'TUGAS_PROGRAM') perEmp[emp.id].tugasProgram++;
+            else perEmp[emp.id].liburCuti++;
+          } else if (!assignedToday.has(emp.id) && (dow === 0 || holiday)) {
+            perEmp[emp.id].liburCuti++;
+          }
+        });
+      });
+
+      const empStatsList = Object.values(perEmp);
+      const avgLoad = empStatsList.length
+        ? empStatsList.reduce((acc, item) => acc + item.total, 0) / empStatsList.length
+        : 0;
+
+      return {
+        totalActiveStaff: activeEmployees.length,
+        totalShifts,
+        countPoli,
+        countSkrining,
+        countUGD,
+        countSoreMalam,
+        countPagi,
+        countSore,
+        countMalam,
+        validation,
+        empStatsList,
+        avgLoad
+      };
+    }
+
+    // =========================================================================
+    // 8. UI RENDERING FUNCTIONS
+    // =========================================================================
+    function refreshAllUI() {
+      const periodLabel = getPeriodLabel();
+      document.getElementById('header-period-pill').textContent = periodLabel;
+      document.getElementById('dash-puskesmas-name').textContent = appState.kop.puskesmas;
+
+      const sched = ensureCurrentPeriodSchedule();
+      const lockBadge = document.getElementById('schedule-lock-badge');
+      const lockBtnText = document.getElementById('btn-lock-text');
+      const lockNav = document.getElementById('lock-indicator-nav');
+      const schedSub = document.getElementById('schedule-subtitle-mode');
+
+      if (schedSub) {
+        schedSub.textContent = appState.currentUser.role === 'ADMIN'
+          ? 'Mode Administrator aktif: Gunakan generator otomatis berbasis aturan adil atau klik sel jadwal untuk penyesuaian manual.'
+          : 'Tampilan publik jadwal jaga bulanan (Baca & Cetak). Klik ikon roda gigi (Menu Admin) di sidebar untuk mengedit atau menyusun jadwal.';
+      }
+
+      if (sched.locked) {
+        lockBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200';
+        lockBadge.textContent = 'Terkunci & Disahkan';
+        lockBtnText.textContent = 'Buka Kunci';
+        lockNav.classList.remove('hidden');
+      } else {
+        lockBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        lockBadge.textContent = 'Draft / Terbuka';
+        lockBtnText.textContent = 'Kunci Jadwal';
+        lockNav.classList.add('hidden');
+      }
+
+      applyRolePermissions();
+      renderDashboard();
+      renderScheduleViews();
+      renderEmployeesView();
+      renderDutySettingsView();
+      renderHolidaysAndAvailabilityView();
+      renderRulesView();
+      renderRekapView();
+      renderPrintPreview();
+      renderHistoryView();
+      lucide.createIcons();
+    }
+
+    function applyRolePermissions() {
+      const isAdmin = appState.currentUser.role === 'ADMIN';
+
+      document.querySelectorAll('.admin-only').forEach(el => {
+        if (isAdmin) el.classList.remove('hidden');
+        else el.classList.add('hidden');
+      });
+
+      const gearWrapper = document.getElementById('admin-gear-trigger-wrapper');
+      const adminMenu = document.getElementById('admin-menu-container');
+      if (isAdmin) {
+        gearWrapper.classList.add('hidden');
+        adminMenu.classList.remove('hidden');
+      } else {
+        gearWrapper.classList.remove('hidden');
+        adminMenu.classList.add('hidden');
+      }
+
+      const avatarEl = document.getElementById('user-avatar');
+      const nameEl = document.getElementById('current-user-name');
+      const roleEl = document.getElementById('current-user-role-label');
+      const footerIcon = document.getElementById('footer-admin-icon');
+
+      if (isAdmin) {
+        avatarEl.className = 'w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center font-bold text-white text-xs shrink-0';
+        avatarEl.textContent = 'AD';
+        nameEl.textContent = 'Administrator Aktif';
+        roleEl.className = 'text-[11px] text-emerald-400 font-medium';
+        roleEl.textContent = 'Akses Penuh (Terbuka)';
+        if (footerIcon) footerIcon.setAttribute('data-lucide', 'lock');
+      } else {
+        avatarEl.className = 'w-9 h-9 rounded-xl bg-slate-700 flex items-center justify-center font-bold text-slate-200 text-xs shrink-0';
+        avatarEl.textContent = 'PB';
+        nameEl.textContent = 'Akses Publik';
+        roleEl.className = 'text-[11px] text-slate-400 font-medium';
+        roleEl.textContent = 'Lihat Jadwal & Cetak';
+        if (footerIcon) footerIcon.setAttribute('data-lucide', 'settings');
+      }
+
+      const pinDisplay = document.getElementById('current-pin-display');
+      if (pinDisplay) pinDisplay.textContent = appState.adminPin || '123456';
+    }
+
+    // --- RENDER DASHBOARD ---
+    function renderDashboard() {
+      const data = computeMonthlyAnalytics();
+      const val = data.validation;
+
+      const topValBadge = document.getElementById('header-validation-badge');
+      if (val.status === 'GREEN') {
+        topValBadge.className = 'hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        topValBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Jadwal Valid</span>';
+      } else if (val.status === 'YELLOW') {
+        topValBadge.className = 'hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+        topValBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span><span>${val.warnings.length} Peringatan</span>`;
+      } else {
+        topValBadge.className = 'hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200';
+        topValBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-600 animate-ping"></span><span>${val.errors.length} Bentrok!</span>`;
+      }
+
+      const kpis = [
+        { label: 'Total Petugas Aktif', val: data.totalActiveStaff, sub: 'Tenaga Kesehatan', icon: 'users', color: 'emerald' },
+        { label: 'Total Jadwal Bulan Ini', val: data.totalShifts, sub: getPeriodLabel(), icon: 'calendar-check', color: 'navy' },
+        { label: 'Jaga Poli', val: data.countPoli, sub: 'Shift Pelayanan Poli', icon: 'stethoscope', color: 'emerald' },
+        { label: 'Jaga Skrining', val: data.countSkrining, sub: 'Triase & Skrining', icon: 'clipboard-check', color: 'cyan' },
+        { label: 'Jaga UGD (24 Jam)', val: data.countUGD, sub: 'Pagi, Sore & Malam', icon: 'ambulance', color: 'amber' },
+        { label: 'Jaga Sore / Malam', val: data.countSoreMalam, sub: 'Rawat Inap / PONED', icon: 'moon-star', color: 'indigo' },
+        { label: 'Belum Terjadwal', val: val.unscheduledStaff.length, sub: 'Petugas Aktif Kosong', icon: 'user-x', color: val.unscheduledStaff.length > 0 ? 'amber' : 'slate' },
+        { label: 'Jadwal Bentrok', val: val.totalConflicts, sub: 'Pelanggaran Aturan', icon: 'alert-octagon', color: val.totalConflicts > 0 ? 'rose' : 'emerald' },
+        { label: 'Slot Belum Terpenuhi', val: val.totalUnfulfilled, sub: 'Kekurangan Kuota', icon: 'help-circle', color: val.totalUnfulfilled > 0 ? 'amber' : 'emerald' }
+      ];
+
+      const colorMap = {
+        emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+        navy: 'bg-slate-900 text-white border-slate-800',
+        cyan: 'bg-cyan-50 text-cyan-700 border-cyan-200/70',
+        amber: 'bg-amber-50 text-amber-700 border-amber-200/70',
+        indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200/70',
+        rose: 'bg-rose-50 text-rose-700 border-rose-200/70',
+        slate: 'bg-slate-100 text-slate-600 border-slate-200/70'
+      };
+
+      const kpiContainer = document.getElementById('dashboard-kpi-grid');
+      kpiContainer.innerHTML = kpis.map(k => {
+        const isDark = k.color === 'navy';
+        return `
+          <div class="rounded-2xl p-4 border transition hover:-translate-y-0.5 shadow-xs ${isDark ? 'bg-navy-900 text-white border-slate-800' : 'bg-white border-slate-200/80'}">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold ${isDark ? 'text-slate-300' : 'text-slate-500'}">${k.label}</span>
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center border ${colorMap[k.color]}">
+                <i data-lucide="${k.icon}" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="text-2xl font-display font-extrabold ${isDark ? 'text-white' : 'text-navy-900'}">${k.val}</div>
+            <div class="text-[11px] mt-0.5 ${isDark ? 'text-emerald-400' : 'text-slate-400'}">${k.sub}</div>
+          </div>
+        `;
+      }).join('');
+
+      const dashPill = document.getElementById('dash-valid-pill');
+      const dashList = document.getElementById('dash-validation-summary');
+      if (val.status === 'GREEN') {
+        dashPill.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+        dashPill.textContent = 'HIJAU • VALID';
+        dashList.innerHTML = `
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            <span>Seluruh kuota jaga terpenuhi, bebas bentrok shift, dan beban kerja merata.</span>
+          </div>`;
+      } else {
+        dashPill.className = val.status === 'RED'
+          ? 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800'
+          : 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+        dashPill.textContent = val.status === 'RED' ? 'MERAH • PERLU PERBAIKAN' : 'KUNING • PERINGATAN';
+
+        const items = [
+          ...val.errors.map(e => `<div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2"><i data-lucide="x-circle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i><span>${e}</span></div>`),
+          ...val.warnings.map(w => `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i><span>${w}</span></div>`)
+        ];
+        dashList.innerHTML = items.slice(0, 6).join('');
+      }
+
+      renderDashboardCharts(data);
+    }
+
+    function renderDashboardCharts(data) {
+      const ctxStaff = document.getElementById('chart-staff-distribution');
+      if (ctxStaff) {
+        if (charts.staff) charts.staff.destroy();
+        const labels = data.empStatsList.map(i => i.emp.name.split(',')[0]);
+        charts.staff = new Chart(ctxStaff, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Pagi', data: data.empStatsList.map(i => i.pagi), backgroundColor: '#10B981', borderRadius: 4 },
+              { label: 'Sore', data: data.empStatsList.map(i => i.sore), backgroundColor: '#F59E0B', borderRadius: 4 },
+              { label: 'Malam', data: data.empStatsList.map(i => i.malam), backgroundColor: '#1E293B', borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { stacked: true, ticks: { font: { size: 10 } } },
+              y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+            },
+            plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } }
+          }
+        });
+      }
+
+      const ctxRatio = document.getElementById('chart-shift-ratio');
+      if (ctxRatio) {
+        if (charts.ratio) charts.ratio.destroy();
+        charts.ratio = new Chart(ctxRatio, {
+          type: 'doughnut',
+          data: {
+            labels: ['Shift Pagi', 'Shift Sore', 'Shift Malam'],
+            datasets: [{
+              data: [data.countPagi, data.countSore, data.countMalam],
+              backgroundColor: ['#059669', '#F59E0B', '#0F172A'],
+              borderWidth: 2,
+              borderColor: '#FFFFFF'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: { legend: { display: false } }
+          }
+        });
+
+        document.getElementById('shift-ratio-legend').innerHTML = `
+          <div><span class="block text-slate-400">Pagi</span><span class="font-bold text-emerald-700 text-sm">${data.countPagi}</span></div>
+          <div><span class="block text-slate-400">Sore</span><span class="font-bold text-amber-600 text-sm">${data.countSore}</span></div>
+          <div><span class="block text-slate-400">Malam</span><span class="font-bold text-navy-900 text-sm">${data.countMalam}</span></div>
+        `;
+      }
+
+      const ctxService = document.getElementById('chart-service-breakdown');
+      if (ctxService) {
+        if (charts.service) charts.service.destroy();
+        charts.service = new Chart(ctxService, {
+          type: 'bar',
+          data: {
+            labels: ['Jaga Poli', 'Jaga Skrining', 'Jaga UGD', 'Jaga Sore/Malam'],
+            datasets: [{
+              label: 'Total Penugasan Bulan Ini',
+              data: [data.countPoli, data.countSkrining, data.countUGD, data.countSoreMalam],
+              backgroundColor: ['#059669', '#0891B2', '#D97706', '#4F46E5'],
+              borderRadius: 8,
+              barThickness: 32
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true } }
+          }
+        });
+      }
+    }
+
+    // --- RENDER SCHEDULE VIEWS ---
+    function renderScheduleViews() {
+      const val = validateCurrentSchedule();
+      const box = document.getElementById('smart-validation-box');
+
+      if (val.status === 'GREEN') {
+        box.className = 'rounded-xl p-3.5 border bg-emerald-50/80 border-emerald-200 text-emerald-900 flex items-center justify-between gap-3';
+        box.innerHTML = `
+          <div class="flex items-center gap-2.5 text-xs">
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">VALID</span>
+            <span class="font-medium">Pemeriksaan Cerdas: Semua kuota jaga terpenuhi, tidak ada jadwal ganda, aturan istirahat malam terpenuhi, dan distribusi merata.</span>
+          </div>`;
+      } else if (val.status === 'YELLOW') {
+        box.className = 'rounded-xl p-3.5 border bg-amber-50/90 border-amber-300 text-amber-950 space-y-1.5';
+        box.innerHTML = `
+          <div class="flex items-center gap-2 text-xs font-bold">
+            <span class="px-2.5 py-0.5 rounded-lg bg-amber-500 text-white">PERINGATAN (${val.warnings.length})</span>
+            <span>Jadwal dapat digunakan, namun perhatikan catatan berikut:</span>
+          </div>
+          <ul class="list-disc pl-5 text-xs space-y-0.5">${val.warnings.map(w => `<li>${w}</li>`).join('')}</ul>`;
+      } else {
+        box.className = 'rounded-xl p-3.5 border bg-rose-50 border-rose-300 text-rose-950 space-y-1.5';
+        box.innerHTML = `
+          <div class="flex items-center gap-2 text-xs font-bold">
+            <span class="px-2.5 py-0.5 rounded-lg bg-rose-600 text-white">KESALAHAN (${val.errors.length})</span>
+            <span>Ditemukan pelanggaran aturan jaga yang wajib diperbaiki:</span>
+          </div>
+          <ul class="list-disc pl-5 text-xs space-y-0.5">${val.errors.map(e => `<li>${e}</li>`).join('')}</ul>`;
+      }
+
+      renderScheduleTableView();
+      renderScheduleCalendarView();
+      renderStaffMatrixView();
+    }
+
+    function formatBadges(empIds, badgeClass) {
+      if (!empIds || empIds.length === 0) return '<span class="text-slate-300 text-[11px]">-</span>';
+      return `<div class="flex flex-col gap-1">${empIds.map(id => {
+        const name = getEmployeeShortName(id).split(',')[0];
+        return `<span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium border ${badgeClass} truncate max-w-[145px]" title="${getEmployeeShortName(id)}">${name}</span>`;
+      }).join('')}</div>`;
+    }
+
+    function renderScheduleTableView() {
+      const sched = ensureCurrentPeriodSchedule();
+      const days = getDaysInPeriod(appState.period.year, appState.period.month);
+      const tbody = document.getElementById('schedule-table-body');
+      const isAdmin = appState.currentUser.role === 'ADMIN';
+
+      tbody.innerHTML = days.map(dayObj => {
+        const { dateStr, dayNum, dow, dayName } = dayObj;
+        const d = sched.days[dateStr] || {};
+        const holiday = getHolidayForDate(dateStr);
+        const isWeekend = dow === 0;
+
+        const offList = appState.employees.filter(e => e.active && getEmployeeUnavailability(e.id, dateStr));
+        const offHtml = offList.length
+          ? offList.map(e => {
+              const av = getEmployeeUnavailability(e.id, dateStr);
+              return `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] mr-1 mb-0.5">${e.name.split(',')[0]} (${av.type})</span>`;
+            }).join('')
+          : '<span class="text-slate-300">-</span>';
+
+        const rowBg = holiday ? 'bg-rose-50/40' : (isWeekend ? 'bg-slate-50/80' : 'hover:bg-emerald-50/30');
+
+        return `
+          <tr class="${rowBg} transition">
+            <td class="py-2.5 px-3 font-bold text-navy-900 whitespace-nowrap">${String(dayNum).padStart(2, '0')}/${String(appState.period.month + 1).padStart(2, '0')}/${appState.period.year}</td>
+            <td class="py-2.5 px-2.5 font-semibold ${isWeekend || holiday ? 'text-rose-600' : 'text-slate-700'}">${dayName}</td>
+            <td class="py-2 px-2.5">${formatBadges(d.POLI, 'bg-emerald-50 text-emerald-800 border-emerald-200')}</td>
+            <td class="py-2 px-2.5">${formatBadges(d.SKRINING, 'bg-cyan-50 text-cyan-800 border-cyan-200')}</td>
+            <td class="py-2 px-2.5">${formatBadges(d.UGD_PAGI, 'bg-amber-50 text-amber-800 border-amber-200')}</td>
+            <td class="py-2 px-2.5">${formatBadges(d.UGD_SORE, 'bg-orange-50 text-orange-800 border-orange-200')}</td>
+            <td class="py-2 px-2.5">${formatBadges(d.UGD_MALAM, 'bg-rose-50 text-rose-800 border-rose-200')}</td>
+            <td class="py-2 px-2.5">${formatBadges(d.JAGA_SORE, 'bg-indigo-50 text-indigo-800 border-indigo-200')}</td>
+            <td class="py-2 px-2.5">${formatBadges(d.JAGA_MALAM, 'bg-purple-50 text-purple-800 border-purple-200')}</td>
+            <td class="py-2 px-2.5">${offHtml}</td>
+            <td class="py-2 px-2.5 text-[11px] text-slate-500">${d.note || (holiday ? holiday.desc : '-')}</td>
+            <td class="py-2 px-2 text-center admin-only ${isAdmin ? '' : 'hidden'}">
+              <button onclick="openEditDayModal('${dateStr}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-600 text-slate-600 hover:text-white transition" title="Edit Jadwal Tanggal Ini">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderScheduleCalendarView() {
+      const sched = ensureCurrentPeriodSchedule();
+      const days = getDaysInPeriod(appState.period.year, appState.period.month);
+      const grid = document.getElementById('schedule-calendar-grid');
+      const isAdmin = appState.currentUser.role === 'ADMIN';
+
+      const firstDow = (days[0].dow + 6) % 7;
+      let cellsHtml = '';
+
+      for (let i = 0; i < firstDow; i++) {
+        cellsHtml += `<div class="hidden sm:block min-h-[120px] rounded-xl bg-slate-50/60 border border-dashed border-slate-200"></div>`;
+      }
+
+      days.forEach(dayObj => {
+        const { dateStr, dayNum, dow, dayName } = dayObj;
+        const d = sched.days[dateStr] || {};
+        const holiday = getHolidayForDate(dateStr);
+        const isSun = dow === 0;
+
+        const tags = [];
+        (d.POLI || []).forEach(id => tags.push(`<div class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 truncate"><b>Poli:</b> ${getEmployeeShortName(id).split(',')[0]}</div>`));
+        (d.SKRINING || []).forEach(id => tags.push(`<div class="px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-900 truncate"><b>Skr:</b> ${getEmployeeShortName(id).split(',')[0]}</div>`));
+        (d.UGD_PAGI || []).forEach(id => tags.push(`<div class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 truncate"><b>UGD-P:</b> ${getEmployeeShortName(id).split(',')[0]}</div>`));
+        (d.UGD_SORE || []).forEach(id => tags.push(`<div class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-900 truncate"><b>UGD-S:</b> ${getEmployeeShortName(id).split(',')[0]}</div>`));
+        (d.UGD_MALAM || []).forEach(id => tags.push(`<div class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 truncate"><b>UGD-M:</b> ${getEmployeeShortName(id).split(',')[0]}</div>`));
+        (d.JAGA_SORE || []).forEach(id => tags.push(`<div class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-900 truncate"><b>Sore:</b> ${getEmployeeShortName(id).split(',')[0]}</div>`));
+        (d.JAGA_MALAM || []).forEach(id => tags.push(`<div class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 truncate"><b>Malam:</b> ${getEmployeeShortName(id).split(',')[0]}</div>`));
+
+        cellsHtml += `
+          <div onclick="${isAdmin ? `openEditDayModal('${dateStr}')` : ''}" class="min-h-[135px] rounded-xl border p-2 flex flex-col justify-between transition ${isAdmin ? 'cursor-pointer hover:border-emerald-500 hover:shadow-xs' : ''} ${holiday ? 'bg-rose-50/40 border-rose-200' : (isSun ? 'bg-slate-50 border-slate-200' : 'bg-white border-slate-200')}">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-extrabold ${holiday || isSun ? 'text-rose-600' : 'text-navy-900'}">${dayNum} <span class="sm:hidden font-normal text-slate-500">(${dayName})</span></span>
+                ${holiday ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 truncate max-w-[85px]">${holiday.desc}</span>` : ''}
+              </div>
+              <div class="space-y-1 text-[10px]">
+                ${tags.length ? tags.join('') : '<span class="text-slate-300 italic">Kosong</span>'}
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      grid.innerHTML = cellsHtml;
+    }
+
+    function renderStaffMatrixView() {
+      const sched = ensureCurrentPeriodSchedule();
+      const days = getDaysInPeriod(appState.period.year, appState.period.month);
+      const query = (document.getElementById('matrix-search-staff')?.value || '').toLowerCase();
+      const activeEmployees = appState.employees.filter(e => e.active && e.name.toLowerCase().includes(query));
+
+      const table = document.getElementById('staff-matrix-table');
+      let thead = `<thead><tr class="bg-navy-900 text-white">
+        <th class="py-2.5 px-3 sticky left-0 bg-navy-900 z-10 min-w-[170px]">Nama Petugas</th>
+        ${days.map(d => `<th class="py-2 px-1 text-center min-w-[28px] ${d.dow === 0 || getHolidayForDate(d.dateStr) ? 'bg-rose-900/70' : ''}">${d.dayNum}</th>`).join('')}
+        <th class="py-2.5 px-2 text-center bg-emerald-900">Tot</th>
+      </tr></thead>`;
+
+      let tbody = '<tbody class="divide-y divide-slate-200">';
+      activeEmployees.forEach(emp => {
+        let total = 0;
+        const cells = days.map(dayObj => {
+          const { dateStr, dow } = dayObj;
+          const d = sched.days[dateStr] || {};
+          const codes = [];
+          if ((d.POLI || []).includes(emp.id)) codes.push({ c: 'PL', cls: 'bg-emerald-100 text-emerald-800' });
+          if ((d.SKRINING || []).includes(emp.id)) codes.push({ c: 'SK', cls: 'bg-cyan-100 text-cyan-800' });
+          if ((d.UGD_PAGI || []).includes(emp.id)) codes.push({ c: 'UP', cls: 'bg-amber-100 text-amber-800' });
+          if ((d.UGD_SORE || []).includes(emp.id)) codes.push({ c: 'US', cls: 'bg-orange-100 text-orange-800' });
+          if ((d.UGD_MALAM || []).includes(emp.id)) codes.push({ c: 'UM', cls: 'bg-rose-100 text-rose-800' });
+          if ((d.JAGA_SORE || []).includes(emp.id)) codes.push({ c: 'JS', cls: 'bg-indigo-100 text-indigo-800' });
+          if ((d.JAGA_MALAM || []).includes(emp.id)) codes.push({ c: 'JM', cls: 'bg-purple-100 text-purple-800' });
+
+          if (codes.length > 0) {
+            total += codes.length;
+            const bg = codes.length > 1 ? 'bg-rose-600 text-white font-bold' : codes[0].cls;
+            return `<td class="p-1 text-center font-bold ${bg}" title="${emp.name} (${dateStr})">${codes.map(x => x.c).join('+')}</td>`;
+          }
+
+          const unavail = getEmployeeUnavailability(emp.id, dateStr);
+          if (unavail) {
+            return `<td class="p-1 text-center bg-slate-200 text-slate-600 font-semibold" title="${unavail.type}: ${unavail.note}">${unavail.type === 'TUGAS_PROGRAM' ? 'PR' : 'C'}</td>`;
+          }
+          if (dow === 0 || getHolidayForDate(dateStr)) {
+            return `<td class="p-1 text-center bg-rose-50/40 text-slate-300">-</td>`;
+          }
+          return `<td class="p-1 text-center text-slate-300">·</td>`;
+        }).join('');
+
+        tbody += `<tr class="hover:bg-slate-50">
+          <td class="py-2 px-3 font-semibold text-navy-900 sticky left-0 bg-white border-r border-slate-200 truncate max-w-[170px]">${emp.name}</td>
+          ${cells}
+          <td class="py-2 px-2 text-center font-extrabold text-emerald-700 bg-emerald-50/50">${total}</td>
+        </tr>`;
+      });
+      tbody += '</tbody>';
+      table.innerHTML = thead + tbody;
+    }
+
+    function switchScheduleTab(tab) {
+      ['table', 'calendar', 'staff'].forEach(t => {
+        const viewEl = document.getElementById(`sched-view-${t}`);
+        const btnEl = document.getElementById(`tab-sched-${t}`);
+        if (t === tab) {
+          viewEl.classList.remove('hidden');
+          btnEl.classList.add('bg-white', 'text-navy-900', 'shadow-xs');
+          btnEl.classList.remove('text-slate-600');
+        } else {
+          viewEl.classList.add('hidden');
+          btnEl.classList.remove('bg-white', 'text-navy-900', 'shadow-xs');
+          btnEl.classList.add('text-slate-600');
+        }
+      });
+    }
+
+    // --- MANUAL DAY EDIT MODAL ---
+    function openEditDayModal(dateStr) {
+      if (appState.currentUser.role !== 'ADMIN') return;
+      const sched = ensureCurrentPeriodSchedule();
+      if (sched.locked) {
+        showToast('Jadwal terkunci! Buka kunci terlebih dahulu untuk mengedit manual.', 'warning');
+        return;
+      }
+
+      currentEditingDate = dateStr;
+      const d = sched.days[dateStr];
+      const dateObj = new Date(dateStr + 'T00:00:00');
+      document.getElementById('edit-day-title').textContent = `Edit Manual Jadwal: ${DAY_NAMES[dateObj.getDay()]}, ${dateStr}`;
+      document.getElementById('edit-day-conflict-alert').classList.add('hidden');
+
+      const dutyGroups = [
+        { key: 'POLI', label: 'Jaga Poli' },
+        { key: 'SKRINING', label: 'Jaga Skrining' },
+        { key: 'UGD_PAGI', label: 'UGD Shift Pagi' },
+        { key: 'UGD_SORE', label: 'UGD Shift Sore' },
+        { key: 'UGD_MALAM', label: 'UGD Shift Malam' },
+        { key: 'JAGA_SORE', label: 'Jaga Sore (Non-UGD)' },
+        { key: 'JAGA_MALAM', label: 'Jaga Malam (Non-UGD)' }
+      ];
+
+      const activeEmps = appState.employees.filter(e => e.active);
+      const body = document.getElementById('edit-day-body');
+
+      body.innerHTML = dutyGroups.map(g => {
+        const setting = appState.dutySettings[g.key];
+        const currentAssigned = d[g.key] || [];
+        const slotCount = Math.max(setting.quota, currentAssigned.length, 1);
+
+        let selectsHtml = '';
+        for (let i = 0; i < slotCount; i++) {
+          const selectedId = currentAssigned[i] || '';
+          selectsHtml += `
+            <select data-duty-key="${g.key}" onchange="previewManualEditConflicts()" class="manual-slot-select w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white outline-none focus:border-emerald-500">
+              <option value="">-- Kosong / Tidak Diisi --</option>
+              ${activeEmps.map(e => {
+                const unav = getEmployeeUnavailability(e.id, dateStr);
+                const suffix = unav ? ` [${unav.type}]` : '';
+                return `<option value="${e.id}" ${e.id === selectedId ? 'selected' : ''}>${e.name} (${e.unit})${suffix}</option>`;
+              }).join('')}
+            </select>
+          `;
+        }
+
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-navy-900">${g.label}</span>
+              <span class="text-[11px] text-slate-500">Kuota Pengaturan: ${setting.quota} petugas</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${selectsHtml}</div>
+          </div>
+        `;
+      }).join('') + `
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Keterangan / Catatan Hari Ini</label>
+          <input type="text" id="edit-day-note" value="${d.note || ''}" placeholder="Catatan tambahan..." class="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none" />
+        </div>
+      `;
+
+      openModal('edit-day-modal');
+    }
+
+    function previewManualEditConflicts() {
+      const selects = document.querySelectorAll('.manual-slot-select');
+      const seen = new Set();
+      const conflicts = [];
+
+      selects.forEach(sel => {
+        const val = sel.value;
+        if (!val) return;
+        if (seen.has(val)) {
+          conflicts.push(`${getEmployeeShortName(val)} dipilih lebih dari 1 kali pada tanggal ini!`);
+        }
+        seen.add(val);
+        const unav = getEmployeeUnavailability(val, currentEditingDate);
+        if (unav) {
+          conflicts.push(`${getEmployeeShortName(val)} tercatat ${unav.type} (${unav.note || '-'}) pada tanggal ini!`);
+        }
+      });
+
+      const alertBox = document.getElementById('edit-day-conflict-alert');
+      if (conflicts.length > 0) {
+        alertBox.classList.remove('hidden');
+        alertBox.innerHTML = `<strong>Peringatan Bentrok Real-Time:</strong><ul class="list-disc pl-4 mt-1">${conflicts.map(c => `<li>${c}</li>`).join('')}</ul>`;
+      } else {
+        alertBox.classList.add('hidden');
+      }
+    }
+
+    function applyManualDayEdit() {
+      if (!currentEditingDate) return;
+      const sched = ensureCurrentPeriodSchedule();
+      const updatedDay = {
+        POLI: [], SKRINING: [], UGD_PAGI: [], UGD_SORE: [], UGD_MALAM: [], JAGA_SORE: [], JAGA_MALAM: [],
+        note: document.getElementById('edit-day-note').value.trim()
+      };
+
+      document.querySelectorAll('.manual-slot-select').forEach(sel => {
+        const key = sel.getAttribute('data-duty-key');
+        const val = sel.value;
+        if (val && updatedDay[key]) {
+          updatedDay[key].push(val);
+        }
+      });
+
+      sched.days[currentEditingDate] = updatedDay;
+      addHistoryLog('EDIT MANUAL', `Memperbarui penugasan jaga pada tanggal ${currentEditingDate}.`);
+      persistState();
+      closeModal('edit-day-modal');
+      refreshAllUI();
+      showToast(`Jadwal tanggal ${currentEditingDate} berhasil diperbarui.`, 'success');
+    }
+
+    // --- RENDER EMPLOYEES VIEW ---
+    function renderEmployeesView() {
+      const q = (document.getElementById('filter-emp-search')?.value || '').toLowerCase();
+      const fService = document.getElementById('filter-emp-service')?.value || 'ALL';
+      const fCat = document.getElementById('filter-emp-category')?.value || 'ALL';
+      const fStatus = document.getElementById('filter-emp-status')?.value || 'ALL';
+      const isAdmin = appState.currentUser.role === 'ADMIN';
+
+      const groups = [
+        { key: 'POLI', label: 'Kelompok Jaga Poli', color: 'emerald', icon: 'stethoscope' },
+        { key: 'SKRINING', label: 'Kelompok Jaga Skrining', color: 'cyan', icon: 'clipboard-check' },
+        { key: 'UGD', label: 'Kelompok Jaga UGD', color: 'amber', icon: 'ambulance' },
+        { key: 'SORE_MALAM', label: 'Kelompok Sore / Malam', color: 'indigo', icon: 'moon-star' }
+      ];
+
+      document.getElementById('employee-group-summary').innerHTML = groups.map(g => {
+        const count = appState.employees.filter(e => e.active && e.competencies.includes(g.key)).length;
+        return `
+          <div class="bg-white rounded-xl border border-slate-200/80 p-3.5 flex items-center justify-between shadow-xs">
+            <div>
+              <p class="text-[11px] font-semibold text-slate-500">${g.label}</p>
+              <p class="text-lg font-display font-extrabold text-navy-900">${count} <span class="text-xs font-normal text-slate-400">Petugas</span></p>
+            </div>
+            <div class="w-9 h-9 rounded-xl bg-${g.color}-50 text-${g.color}-700 flex items-center justify-center">
+              <i data-lucide="${g.icon}" class="w-4 h-4"></i>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const filtered = appState.employees.filter(e => {
+        if (q && !(`${e.name} ${e.nip} ${e.position} ${e.unit}`).toLowerCase().includes(q)) return false;
+        if (fService !== 'ALL' && !e.competencies.includes(fService)) return false;
+        if (fCat !== 'ALL' && e.category !== fCat) return false;
+        if (fStatus === 'ACTIVE' && !e.active) return false;
+        if (fStatus === 'INACTIVE' && e.active) return false;
+        return true;
+      });
+
+      const compBadgeMap = {
+        POLI: '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold">Poli</span>',
+        SKRINING: '<span class="px-2 py-0.5 rounded bg-cyan-100 text-cyan-800 text-[10px] font-semibold">Skrining</span>',
+        UGD: '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">UGD</span>',
+        SORE_MALAM: '<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-semibold">Sore/Malam</span>'
+      };
+
+      document.getElementById('employees-table-body').innerHTML = filtered.map(emp => `
+        <tr class="hover:bg-slate-50/90 transition ${emp.active ? '' : 'opacity-60 bg-slate-50'}">
+          <td class="py-3 px-4">
+            <div class="font-bold text-navy-900">${emp.name}</div>
+            <div class="text-[11px] text-slate-400">${emp.nip || 'Non-ASN / Kontrak'}</div>
+          </td>
+          <td class="py-3 px-3 text-slate-700 font-medium">${emp.position}</td>
+          <td class="py-3 px-3 text-slate-600">${emp.unit}</td>
+          <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px]">${emp.category}</span></td>
+          <td class="py-3 px-3">
+            <div class="flex flex-wrap gap-1">${emp.competencies.map(c => compBadgeMap[c] || c).join('')}</div>
+          </td>
+          <td class="py-3 px-3 text-center">
+            <button onclick="${isAdmin ? `toggleEmployeeStatus('${emp.id}')` : ''}" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition ${emp.active ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'}">
+              ${emp.active ? 'Aktif' : 'Nonaktif'}
+            </button>
+          </td>
+          <td class="py-3 px-4 text-right admin-only ${isAdmin ? '' : 'hidden'}">
+            <div class="inline-flex items-center gap-1.5">
+              <button onclick="openEmployeeModal('${emp.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-600 text-slate-600 hover:text-white transition" title="Edit">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="deleteEmployee('${emp.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-600 text-slate-600 hover:text-white transition" title="Hapus">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openEmployeeModal(empId = null) {
+      if (appState.currentUser.role !== 'ADMIN') return;
+      const emp = empId ? getEmployeeById(empId) : null;
+      document.getElementById('emp-modal-title').textContent = emp ? 'Edit Data Petugas' : 'Tambah Petugas Baru';
+      document.getElementById('emp-id').value = emp ? emp.id : '';
+      document.getElementById('emp-name').value = emp ? emp.name : '';
+      document.getElementById('emp-nip').value = emp ? (emp.nip || '') : '';
+      document.getElementById('emp-position').value = emp ? emp.position : '';
+      document.getElementById('emp-unit').value = emp ? emp.unit : '';
+      document.getElementById('emp-category').value = emp ? emp.category : 'Perawat';
+      document.getElementById('emp-active').value = emp ? String(emp.active) : 'true';
+
+      document.querySelectorAll('.emp-comp-cb').forEach(cb => {
+        cb.checked = emp ? emp.competencies.includes(cb.value) : false;
+      });
+      openModal('employee-modal');
+    }
+
+    function saveEmployeeForm(e) {
+      e.preventDefault();
+      const id = document.getElementById('emp-id').value;
+      const comps = Array.from(document.querySelectorAll('.emp-comp-cb:checked')).map(cb => cb.value);
+      if (comps.length === 0) {
+        showToast('Pilih minimal satu kompetensi pelayanan jaga.', 'warning');
+        return;
+      }
+
+      const payload = {
+        id: id || 'emp-' + Date.now(),
+        name: document.getElementById('emp-name').value.trim(),
+        nip: document.getElementById('emp-nip').value.trim(),
+        position: document.getElementById('emp-position').value.trim(),
+        unit: document.getElementById('emp-unit').value.trim(),
+        category: document.getElementById('emp-category').value,
+        active: document.getElementById('emp-active').value === 'true',
+        competencies: comps,
+        priority: false
+      };
+
+      if (id) {
+        const idx = appState.employees.findIndex(x => x.id === id);
+        if (idx > -1) appState.employees[idx] = { ...appState.employees[idx], ...payload };
+        addHistoryLog('EDIT PETUGAS', `Memperbarui data petugas ${payload.name}.`);
+      } else {
+        appState.employees.push(payload);
+        if (comps.includes('POLI')) appState.dutySettings.POLI.eligibleIds.push(payload.id);
+        if (comps.includes('SKRINING')) appState.dutySettings.SKRINING.eligibleIds.push(payload.id);
+        if (comps.includes('UGD')) {
+          appState.dutySettings.UGD_PAGI.eligibleIds.push(payload.id);
+          appState.dutySettings.UGD_SORE.eligibleIds.push(payload.id);
+          appState.dutySettings.UGD_MALAM.eligibleIds.push(payload.id);
+        }
+        if (comps.includes('SORE_MALAM')) {
+          appState.dutySettings.JAGA_SORE.eligibleIds.push(payload.id);
+          appState.dutySettings.JAGA_MALAM.eligibleIds.push(payload.id);
+        }
+        addHistoryLog('TAMBAH PETUGAS', `Menambahkan petugas baru ${payload.name}.`);
+      }
+
+      persistState();
+      closeModal('employee-modal');
+      refreshAllUI();
+      showToast('Data petugas berhasil disimpan.', 'success');
+    }
+
+    function toggleEmployeeStatus(id) {
+      const emp = getEmployeeById(id);
+      if (!emp) return;
+      emp.active = !emp.active;
+      addHistoryLog('STATUS PETUGAS', `Mengubah status ${emp.name} menjadi ${emp.active ? 'Aktif' : 'Nonaktif'}.`);
+      persistState();
+      refreshAllUI();
+    }
+
+    function deleteEmployee(id) {
+      const emp = getEmployeeById(id);
+      if (!emp) return;
+      appState.employees = appState.employees.filter(e => e.id !== id);
+      addHistoryLog('HAPUS PETUGAS', `Menghapus data petugas ${emp.name}.`);
+      persistState();
+      refreshAllUI();
+      showToast(`Petugas ${emp.name} dihapus.`, 'info');
+    }
+
+    // --- RENDER DUTY SETTINGS VIEW ---
+    function renderDutySettingsView() {
+      const ds = appState.dutySettings;
+      document.getElementById('set-poli-quota').value = ds.POLI.quota;
+      document.getElementById('set-skrining-quota').value = ds.SKRINING.quota;
+      document.getElementById('set-ugd-pagi').value = ds.UGD_PAGI.quota;
+      document.getElementById('set-ugd-sore').value = ds.UGD_SORE.quota;
+      document.getElementById('set-ugd-malam').value = ds.UGD_MALAM.quota;
+      document.getElementById('set-sm-sore').value = ds.JAGA_SORE.quota;
+      document.getElementById('set-sm-malam').value = ds.JAGA_MALAM.quota;
+
+      const dayLabels = [
+        { d: 1, l: 'Sen' }, { d: 2, l: 'Sel' }, { d: 3, l: 'Rab' },
+        { d: 4, l: 'Kam' }, { d: 5, l: 'Jum' }, { d: 6, l: 'Sab' }, { d: 0, l: 'Min' }
+      ];
+
+      ['POLI', 'SKRINING'].forEach(key => {
+        const container = document.getElementById(`set-${key.toLowerCase()}-days`);
+        container.innerHTML = dayLabels.map(item => {
+          const checked = ds[key].activeDays.includes(item.d);
+          return `
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${checked ? 'bg-emerald-50 border-emerald-400 text-emerald-900' : 'bg-white border-slate-200 text-slate-500'}">
+              <input type="checkbox" class="day-cb-${key}" value="${item.d}" ${checked ? 'checked' : ''} />
+              <span>${item.l}</span>
+            </label>
+          `;
+        }).join('');
+      });
+
+      const activeEmps = appState.employees.filter(e => e.active);
+      const groupPools = [
+        { key: 'POLI', settingKey: 'POLI' },
+        { key: 'SKRINING', settingKey: 'SKRINING' },
+        { key: 'UGD', settingKey: 'UGD_PAGI' },
+        { key: 'SORE_MALAM', settingKey: 'JAGA_SORE' }
+      ];
+
+      groupPools.forEach(gp => {
+        const container = document.getElementById(`eligible-list-${gp.key}`);
+        const selectedIds = ds[gp.settingKey].eligibleIds || [];
+        container.innerHTML = activeEmps.map(emp => {
+          const isChecked = selectedIds.includes(emp.id);
+          return `
+            <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-white border border-slate-200/80 hover:border-emerald-400 cursor-pointer text-[11px]">
+              <input type="checkbox" class="elig-cb-${gp.key} rounded text-emerald-600" value="${emp.id}" ${isChecked ? 'checked' : ''} />
+              <span class="truncate font-medium text-slate-800">${emp.name}</span>
+            </label>
+          `;
+        }).join('');
+      });
+    }
+
+    function toggleAllEligible(groupKey) {
+      const cbs = document.querySelectorAll(`.elig-cb-${groupKey}`);
+      const allChecked = Array.from(cbs).every(cb => cb.checked);
+      cbs.forEach(cb => { cb.checked = !allChecked; });
+    }
+
+    function saveDutySettings() {
+      if (appState.currentUser.role !== 'ADMIN') return;
+      const ds = appState.dutySettings;
+
+      ds.POLI.quota = parseInt(document.getElementById('set-poli-quota').value, 10) || 0;
+      ds.SKRINING.quota = parseInt(document.getElementById('set-skrining-quota').value, 10) || 0;
+      ds.UGD_PAGI.quota = parseInt(document.getElementById('set-ugd-pagi').value, 10) || 0;
+      ds.UGD_SORE.quota = parseInt(document.getElementById('set-ugd-sore').value, 10) || 0;
+      ds.UGD_MALAM.quota = parseInt(document.getElementById('set-ugd-malam').value, 10) || 0;
+      ds.JAGA_SORE.quota = parseInt(document.getElementById('set-sm-sore').value, 10) || 0;
+      ds.JAGA_MALAM.quota = parseInt(document.getElementById('set-sm-malam').value, 10) || 0;
+
+      ds.POLI.activeDays = Array.from(document.querySelectorAll('.day-cb-POLI:checked')).map(c => parseInt(c.value, 10));
+      ds.SKRINING.activeDays = Array.from(document.querySelectorAll('.day-cb-SKRINING:checked')).map(c => parseInt(c.value, 10));
+
+      ds.POLI.eligibleIds = Array.from(document.querySelectorAll('.elig-cb-POLI:checked')).map(c => c.value);
+      ds.SKRINING.eligibleIds = Array.from(document.querySelectorAll('.elig-cb-SKRINING:checked')).map(c => c.value);
+
+      const ugdIds = Array.from(document.querySelectorAll('.elig-cb-UGD:checked')).map(c => c.value);
+      ds.UGD_PAGI.eligibleIds = ugdIds;
+      ds.UGD_SORE.eligibleIds = ugdIds;
+      ds.UGD_MALAM.eligibleIds = ugdIds;
+
+      const smIds = Array.from(document.querySelectorAll('.elig-cb-SORE_MALAM:checked')).map(c => c.value);
+      ds.JAGA_SORE.eligibleIds = smIds;
+      ds.JAGA_MALAM.eligibleIds = smIds;
+
+      addHistoryLog('PENGATURAN JENIS JAGA', 'Memperbarui kuota dinamis & daftar petugas per kelompok pelayanan.');
+      persistState();
+      refreshAllUI();
+      showToast('Pengaturan kebutuhan jenis jaga berhasil disimpan!', 'success');
+    }
+
+    // --- RENDER HOLIDAYS & AVAILABILITY VIEW ---
+    function renderHolidaysAndAvailabilityView() {
+      const isAdmin = appState.currentUser.role === 'ADMIN';
+
+      document.getElementById('holidays-table-body').innerHTML = appState.holidays.length
+        ? appState.holidays.map(h => `
+          <tr>
+            <td class="py-2.5 px-3 font-bold text-navy-900">${h.date}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">${h.type === 'CUTI_BERSAMA' ? 'Cuti Bersama' : 'Libur Nasional'}</span></td>
+            <td class="py-2.5 px-3 text-slate-700">${h.desc}</td>
+            <td class="py-2.5 px-3 text-right admin-only ${isAdmin ? '' : 'hidden'}">
+              <button onclick="deleteHoliday('${h.id}')" class="text-rose-600 hover:underline font-semibold">Hapus</button>
+            </td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="4" class="py-4 text-center text-slate-400">Belum ada data hari libur khusus.</td></tr>';
+
+      const empSelect = document.getElementById('avail-emp-id');
+      empSelect.innerHTML = appState.employees.filter(e => e.active).map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+
+      document.getElementById('availability-table-body').innerHTML = appState.availability.length
+        ? appState.availability.map(a => `
+          <tr>
+            <td class="py-2.5 px-3 font-bold text-navy-900">${getEmployeeShortName(a.empId)}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">${a.type}</span></td>
+            <td class="py-2.5 px-3 text-slate-600">${a.start} s/d ${a.end}</td>
+            <td class="py-2.5 px-3 text-slate-600">${a.note || '-'}</td>
+            <td class="py-2.5 px-3 text-right admin-only ${isAdmin ? '' : 'hidden'}">
+              <button onclick="deleteAvailability('${a.id}')" class="text-rose-600 hover:underline font-semibold">Hapus</button>
+            </td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="5" class="py-4 text-center text-slate-400">Belum ada data cuti/izin/tugas program.</td></tr>';
+    }
+
+    function addHoliday(e) {
+      e.preventDefault();
+      appState.holidays.push({
+        id: 'hol-' + Date.now(),
+        date: document.getElementById('holiday-date').value,
+        type: document.getElementById('holiday-type').value,
+        desc: document.getElementById('holiday-desc').value.trim()
+      });
+      document.getElementById('holiday-desc').value = '';
+      addHistoryLog('TAMBAH HARI LIBUR', 'Menambahkan tanggal hari libur nasional/cuti bersama.');
+      persistState();
+      refreshAllUI();
+      showToast('Hari libur berhasil ditambahkan.', 'success');
+    }
+
+    function deleteHoliday(id) {
+      appState.holidays = appState.holidays.filter(h => h.id !== id);
+      persistState();
+      refreshAllUI();
+    }
+
+    function addAvailabilityException(e) {
+      e.preventDefault();
+      const empId = document.getElementById('avail-emp-id').value;
+      const start = document.getElementById('avail-start').value;
+      const end = document.getElementById('avail-end').value;
+      if (end < start) {
+        showToast('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.', 'warning');
+        return;
+      }
+      appState.availability.push({
+        id: 'av-' + Date.now(),
+        empId,
+        type: document.getElementById('avail-type').value,
+        start,
+        end,
+        note: document.getElementById('avail-note').value.trim()
+      });
+      document.getElementById('avail-note').value = '';
+      addHistoryLog('KETERSEDIAAN PETUGAS', `Menambahkan catatan ketidaksediaan untuk ${getEmployeeShortName(empId)}.`);
+      persistState();
+      refreshAllUI();
+      showToast('Data ketidaksediaan petugas berhasil disimpan.', 'success');
+    }
+
+    function deleteAvailability(id) {
+      appState.availability = appState.availability.filter(a => a.id !== id);
+      persistState();
+      refreshAllUI();
+    }
+
+    // --- RENDER RULES VIEW ---
+    function renderRulesView() {
+      const container = document.getElementById('rules-cards-container');
+      const numericRules = ['MAX_PER_WEEK', 'MAX_NIGHT_MONTH', 'REST_AFTER_NIGHT'];
+
+      container.innerHTML = appState.rules.map(rule => {
+        const hasNumber = numericRules.includes(rule.id);
+        return `
+          <div class="bg-white rounded-2xl border p-5 shadow-xs flex flex-col justify-between gap-4 ${rule.active ? 'border-emerald-300' : 'border-slate-200 opacity-75'}">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h4 class="font-display font-bold text-sm text-navy-900">${rule.name}</h4>
+                <p class="text-xs text-slate-500 mt-1">${rule.desc}</p>
+              </div>
+              <label class="inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" id="rule-active-${rule.id}" ${rule.active ? 'checked' : ''} class="sr-only peer" />
+                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 relative"></div>
+              </label>
+            </div>
+            ${hasNumber ? `
+              <div class="flex items-center gap-3 pt-2 border-t border-slate-100">
+                <label class="text-xs font-semibold text-slate-700">Nilai Batas:</label>
+                <input type="number" min="1" max="31" id="rule-val-${rule.id}" value="${rule.value}" class="w-24 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold text-navy-900 outline-none" />
+                <span class="text-xs text-slate-500">${rule.id === 'REST_AFTER_NIGHT' ? 'hari libur' : 'shift'}</span>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function saveDutyRules() {
+      if (appState.currentUser.role !== 'ADMIN') return;
+      appState.rules.forEach(r => {
+        const activeEl = document.getElementById(`rule-active-${r.id}`);
+        if (activeEl) r.active = activeEl.checked;
+        const valEl = document.getElementById(`rule-val-${r.id}`);
+        if (valEl) r.value = parseInt(valEl.value, 10) || 1;
+      });
+      addHistoryLog('ATURAN JADWAL', 'Memperbarui parameter dan status aktif aturan pembagian jadwal.');
+      persistState();
+      refreshAllUI();
+      showToast('Aturan penjadwalan berhasil disimpan!', 'success');
+    }
+
+    // --- RENDER REKAP & FAIRNESS VIEW ---
+    function renderRekapView() {
+      const data = computeMonthlyAnalytics();
+      const sorted = [...data.empStatsList].sort((a, b) => b.total - a.total);
+      const maxVal = sorted.length ? sorted[0].total : 0;
+      const minVal = sorted.length ? sorted[sorted.length - 1].total : 0;
+
+      document.getElementById('fairness-kpi-row').innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+          <span class="text-[11px] font-semibold text-slate-500">Rata-Rata Beban Jaga</span>
+          <div class="text-2xl font-display font-extrabold text-navy-900 mt-1">${data.avgLoad.toFixed(1)} <span class="text-xs font-normal text-slate-400">shift/bln</span></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+          <span class="text-[11px] font-semibold text-slate-500">Beban Jaga Tertinggi</span>
+          <div class="text-2xl font-display font-extrabold text-amber-600 mt-1">${maxVal} <span class="text-xs font-normal text-slate-400">shift</span></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+          <span class="text-[11px] font-semibold text-slate-500">Beban Jaga Terendah</span>
+          <div class="text-2xl font-display font-extrabold text-emerald-600 mt-1">${minVal} <span class="text-xs font-normal text-slate-400">shift</span></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+          <span class="text-[11px] font-semibold text-slate-500">Rentang Ketimpangan</span>
+          <div class="text-2xl font-display font-extrabold ${(maxVal - minVal) > 4 ? 'text-rose-600' : 'text-emerald-600'} mt-1">${maxVal - minVal} <span class="text-xs font-normal text-slate-400">selisih shift</span></div>
+        </div>
+      `;
+
+      document.getElementById('rekap-table-body').innerHTML = sorted.map(item => {
+        const diff = item.total - data.avgLoad;
+        let indicator = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Seimbang</span>';
+        if (diff >= 3) {
+          indicator = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">Beban Tinggi (+${diff.toFixed(1)})</span>`;
+        } else if (diff <= -3 && data.totalShifts > 0) {
+          indicator = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Beban Rendah (${diff.toFixed(1)})</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-bold text-navy-900">${item.emp.name}</td>
+            <td class="py-3 px-3 text-slate-600">${item.emp.unit} • ${item.emp.category}</td>
+            <td class="py-3 px-2.5 text-center font-semibold text-emerald-700">${item.pagi}</td>
+            <td class="py-3 px-2.5 text-center font-semibold text-amber-600">${item.sore}</td>
+            <td class="py-3 px-2.5 text-center font-semibold text-indigo-700">${item.malam}</td>
+            <td class="py-3 px-2.5 text-center font-extrabold text-navy-900 bg-emerald-50/50">${item.total}</td>
+            <td class="py-3 px-2.5 text-center text-slate-600">${item.liburCuti}</td>
+            <td class="py-3 px-2.5 text-center text-purple-700 font-semibold">${item.tugasProgram}</td>
+            <td class="py-3 px-4">${indicator}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // --- RENDER PRINT & EXPORT VIEW ---
+    function updateKopInfo() {
+      appState.kop.puskesmas = document.getElementById('kop-puskesmas').value;
+      appState.kop.kepala = document.getElementById('kop-kepala').value;
+      persistState();
+      renderPrintPreview();
+    }
+
+    function renderPrintPreview() {
+      const mode = document.getElementById('print-filter-mode')?.value || 'ALL';
+      const indWrapper = document.getElementById('print-individual-wrapper');
+      const empSelect = document.getElementById('print-employee-select');
+
+      if (empSelect && empSelect.options.length === 0) {
+        empSelect.innerHTML = appState.employees.filter(e => e.active).map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+      }
+
+      if (mode === 'INDIVIDUAL') indWrapper.classList.remove('hidden');
+      else indWrapper.classList.add('hidden');
+
+      document.getElementById('preview-kop-title').textContent = appState.kop.puskesmas || 'UPTD PUSKESMAS';
+      const parts = (appState.kop.kepala || '').split('|');
+      document.getElementById('preview-kepala-name').textContent = (parts[0] || 'Kepala Puskesmas').trim();
+      document.getElementById('preview-kepala-nip').textContent = (parts[1] || '').trim();
+      document.getElementById('preview-doc-period').textContent = `Periode Pelayanan: ${getPeriodLabel()}`;
+      document.getElementById('preview-sign-date').textContent = `Ditetapkan pada: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+
+      const sched = ensureCurrentPeriodSchedule();
+      const days = getDaysInPeriod(appState.period.year, appState.period.month);
+      const container = document.getElementById('print-table-container');
+
+      const joinNames = (ids) => (ids && ids.length) ? ids.map(id => getEmployeeShortName(id).split(',')[0]).join(', ') : '-';
+
+      if (mode === 'INDIVIDUAL') {
+        const targetEmpId = empSelect.value || appState.employees[0]?.id;
+        const targetEmp = getEmployeeById(targetEmpId);
+        document.getElementById('preview-doc-heading').textContent = `JADWAL JAGA INDIVIDU PETUGAS: ${(targetEmp?.name || '').toUpperCase()}`;
+
+        const rows = days.map(dayObj => {
+          const d = sched.days[dayObj.dateStr] || {};
+          const duties = [];
+          if ((d.POLI || []).includes(targetEmpId)) duties.push('Jaga Poli (Pagi)');
+          if ((d.SKRINING || []).includes(targetEmpId)) duties.push('Jaga Skrining (Pagi)');
+          if ((d.UGD_PAGI || []).includes(targetEmpId)) duties.push('UGD Shift Pagi');
+          if ((d.UGD_SORE || []).includes(targetEmpId)) duties.push('UGD Shift Sore');
+          if ((d.UGD_MALAM || []).includes(targetEmpId)) duties.push('UGD Shift Malam');
+          if ((d.JAGA_SORE || []).includes(targetEmpId)) duties.push('Jaga Sore');
+          if ((d.JAGA_MALAM || []).includes(targetEmpId)) duties.push('Jaga Malam');
+
+          const unav = getEmployeeUnavailability(targetEmpId, dayObj.dateStr);
+          const statusText = duties.length ? duties.join(', ') : (unav ? `${unav.type} (${unav.note})` : 'Libur / Lepas Jaga');
+
+          return `<tr>
+            <td class="border border-slate-400 px-2 py-1 text-center">${dayObj.dateStr}</td>
+            <td class="border border-slate-400 px-2 py-1">${dayObj.dayName}</td>
+            <td class="border border-slate-400 px-2 py-1 font-semibold">${statusText}</td>
+          </tr>`;
+        }).join('');
+
+        container.innerHTML = `<table class="w-full border-collapse border border-slate-400 text-xs">
+          <thead><tr class="bg-slate-200">
+            <th class="border border-slate-400 px-2 py-1.5 w-32">Tanggal</th>
+            <th class="border border-slate-400 px-2 py-1.5 w-32">Hari</th>
+            <th class="border border-slate-400 px-2 py-1.5 text-left">Penugasan Shift / Status</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+        return;
+      }
+
+      document.getElementById('preview-doc-heading').textContent = `JADWAL JAGA PETUGAS PUSKESMAS (${mode === 'ALL' ? 'SEMUA PELAYANAN' : mode})`;
+
+      let cols = [
+        { key: 'POLI', label: 'Jaga Poli' },
+        { key: 'SKRINING', label: 'Jaga Skrining' },
+        { key: 'UGD_PAGI', label: 'UGD Pagi' },
+        { key: 'UGD_SORE', label: 'UGD Sore' },
+        { key: 'UGD_MALAM', label: 'UGD Malam' },
+        { key: 'JAGA_SORE', label: 'Jaga Sore' },
+        { key: 'JAGA_MALAM', label: 'Jaga Malam' }
+      ];
+
+      if (mode === 'POLI') cols = cols.filter(c => c.key === 'POLI');
+      if (mode === 'SKRINING') cols = cols.filter(c => c.key === 'SKRINING');
+      if (mode === 'UGD') cols = cols.filter(c => c.key.startsWith('UGD'));
+      if (mode === 'SORE_MALAM') cols = cols.filter(c => c.key.startsWith('JAGA'));
+
+      container.innerHTML = `
+        <table class="w-full border-collapse border border-slate-400 text-[11px]">
+          <thead>
+            <tr class="bg-slate-200 text-slate-900 font-bold">
+              <th class="border border-slate-400 px-2 py-1.5 w-24">Tanggal</th>
+              <th class="border border-slate-400 px-2 py-1.5 w-20">Hari</th>
+              ${cols.map(c => `<th class="border border-slate-400 px-2 py-1.5">${c.label}</th>`).join('')}
+              <th class="border border-slate-400 px-2 py-1.5">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${days.map(dayObj => {
+              const d = sched.days[dayObj.dateStr] || {};
+              return `<tr>
+                <td class="border border-slate-400 px-2 py-1 text-center font-semibold">${dayObj.dateStr}</td>
+                <td class="border border-slate-400 px-2 py-1">${dayObj.dayName}</td>
+                ${cols.map(c => `<td class="border border-slate-400 px-2 py-1">${joinNames(d[c.key])}</td>`).join('')}
+                <td class="border border-slate-400 px-2 py-1 text-slate-600">${d.note || '-'}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function exportExcelWorkbook() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel sedang dimuat, coba sesaat lagi.', 'warning');
+        return;
+      }
+      const sched = ensureCurrentPeriodSchedule();
+      const days = getDaysInPeriod(appState.period.year, appState.period.month);
+      const joinNames = (ids) => (ids && ids.length) ? ids.map(id => getEmployeeShortName(id)).join(', ') : '-';
+
+      const scheduleRows = days.map(dayObj => {
+        const d = sched.days[dayObj.dateStr] || {};
+        return {
+          Tanggal: dayObj.dateStr,
+          Hari: dayObj.dayName,
+          'Jaga Poli': joinNames(d.POLI),
+          'Jaga Skrining': joinNames(d.SKRINING),
+          'UGD Pagi': joinNames(d.UGD_PAGI),
+          'UGD Sore': joinNames(d.UGD_SORE),
+          'UGD Malam': joinNames(d.UGD_MALAM),
+          'Jaga Sore': joinNames(d.JAGA_SORE),
+          'Jaga Malam': joinNames(d.JAGA_MALAM),
+          Keterangan: d.note || '-'
+        };
+      });
+
+      const analytics = computeMonthlyAnalytics();
+      const rekapRows = analytics.empStatsList.map(item => ({
+        'Nama Lengkap': item.emp.name,
+        NIP: item.emp.nip || '-',
+        Profesi: item.emp.position,
+        'Unit Kerja': item.emp.unit,
+        'Jaga Pagi': item.pagi,
+        'Jaga Sore': item.sore,
+        'Jaga Malam': item.malam,
+        'Total Jaga': item.total,
+        'Hari Libur / Cuti': item.liburCuti,
+        'Tugas Program': item.tugasProgram
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const ws1 = XLSX.utils.json_to_sheet(scheduleRows);
+      const ws2 = XLSX.utils.json_to_sheet(rekapRows);
+      XLSX.utils.book_append_sheet(wb, ws1, 'Jadwal Bulanan');
+      XLSX.utils.book_append_sheet(wb, ws2, 'Rekap Pemerataan');
+
+      const fileName = `Jadwal_Jaga_Puskesmas_${MONTH_NAMES[appState.period.month]}_${appState.period.year}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      showToast(`File Excel "${fileName}" berhasil diunduh!`, 'success');
+    }
+
+    // --- RENDER HISTORY VIEW ---
+    function renderHistoryView() {
+      document.getElementById('history-table-body').innerHTML = appState.history.map(h => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${h.time}</td>
+          <td class="py-3 px-3 font-semibold text-navy-900">${h.period}</td>
+          <td class="py-3 px-3"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">${h.action}</span></td>
+          <td class="py-3 px-3 text-slate-700 font-medium">${h.actor}</td>
+          <td class="py-3 px-4 text-slate-600">${h.details}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 9. NAVIGATION, MODALS, PIN VERIFICATION & TOASTS
+    // =========================================================================
+    const VIEW_META = {
+      dashboard: { title: 'Dashboard Jadwal', sub: 'Ringkasan operasional & distribusi jaga petugas Puskesmas' },
+      generator: { title: 'Jadwal Jaga Bulanan', sub: 'Jadwal pelayanan Poli, Skrining, UGD, dan Jaga Sore/Malam' },
+      petugas: { title: 'Manajemen Petugas', sub: 'Kelola data tenaga medis & paramedis, status aktif, dan kompetensi' },
+      'jenis-jaga': { title: 'Pengaturan Jenis Jaga', sub: 'Atur kuota dinamis per shift dan petugas yang diperbolehkan bertugas' },
+      libur: { title: 'Hari Libur & Ketersediaan', sub: 'Kelola hari libur nasional, cuti bersama, izin, dan tugas khusus program' },
+      aturan: { title: 'Aturan Penjadwalan', sub: 'Konfigurasi batas shift mingguan, jaga malam, dan jeda istirahat' },
+      rekap: { title: 'Rekap & Pemerataan Jadwal', sub: 'Analisis beban kerja antarpetugas untuk menjamin keadilan distribusi' },
+      cetak: { title: 'Cetak & Ekspor Jadwal', sub: 'Cetak format papan pengumuman resmi Puskesmas atau unduh file Excel' },
+      riwayat: { title: 'Riwayat & Audit Log', sub: 'Rekam jejak seluruh perubahan jadwal yang dilakukan' }
+    };
+
+    function navigate(viewId) {
+      if (ADMIN_ONLY_VIEWS.includes(viewId) && appState.currentUser.role !== 'ADMIN') {
+        openPinModal();
+        return;
+      }
+
+      currentActiveView = viewId;
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`view-${viewId}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        if (btn.getAttribute('data-nav') === viewId) {
+          btn.classList.add('bg-emerald-600', 'text-white', 'shadow-sm');
+          btn.classList.remove('text-slate-300', 'hover:bg-slate-800/70');
+        } else {
+          btn.classList.remove('bg-emerald-600', 'text-white', 'shadow-sm');
+          btn.classList.add('text-slate-300', 'hover:bg-slate-800/70');
+        }
+      });
+
+      const meta = VIEW_META[viewId] || { title: 'SIM-JAGA', sub: '' };
+      document.getElementById('page-title').textContent = meta.title;
+      document.getElementById('page-subtitle').textContent = meta.sub;
+      toggleSidebar(false);
+
+      if (viewId === 'dashboard') renderDashboard();
+      if (viewId === 'cetak') renderPrintPreview();
+      lucide.createIcons();
+    }
+
+    function toggleSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    function changePeriod() {
+      appState.period.month = parseInt(document.getElementById('period-month').value, 10);
+      appState.period.year = parseInt(document.getElementById('period-year').value, 10);
+      ensureCurrentPeriodSchedule();
+      persistState();
+      refreshAllUI();
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+        lucide.createIcons();
+      }
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+    }
+
+    function openSupabaseModal() {
+      if (appState.currentUser.role !== 'ADMIN') {
+        openPinModal();
+        return;
+      }
+      openModal('supabase-modal');
+    }
+
+    function openPinModal() {
+      const input = document.getElementById('admin-pin-input');
+      const err = document.getElementById('pin-error-msg');
+      if (input) input.value = '';
+      if (err) err.classList.add('hidden');
+      openModal('pin-modal');
+      setTimeout(() => input?.focus(), 100);
+    }
+
+    function verifyAdminPin(e) {
+      e.preventDefault();
+      const entered = document.getElementById('admin-pin-input').value.trim();
+      const validPin = appState.adminPin || '123456';
+
+      if (entered === validPin) {
+        appState.currentUser = {
+          role: 'ADMIN',
+          name: 'Administrator Puskesmas',
+          employeeId: null
+        };
+        persistState();
+        closeModal('pin-modal');
+        refreshAllUI();
+        showToast('PIN Valid! Menu Admin berhasil dibuka.', 'success');
+      } else {
+        const err = document.getElementById('pin-error-msg');
+        err.classList.remove('hidden');
+        const input = document.getElementById('admin-pin-input');
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    function lockAdminMenu() {
+      appState.currentUser = {
+        role: 'PUBLIC',
+        name: 'Akses Publik',
+        employeeId: null
+      };
+      persistState();
+      if (ADMIN_ONLY_VIEWS.includes(currentActiveView)) {
+        navigate('dashboard');
+      }
+      refreshAllUI();
+      showToast('Menu Admin dikunci kembali ke mode publik.', 'info');
+    }
+
+    function handleFooterAdminButton() {
+      if (appState.currentUser.role === 'ADMIN') {
+        lockAdminMenu();
+      } else {
+        openPinModal();
+      }
+    }
+
+    function updateAdminPin(e) {
+      e.preventDefault();
+      if (appState.currentUser.role !== 'ADMIN') return;
+      const newPin = document.getElementById('new-admin-pin').value.trim();
+      const confirmPin = document.getElementById('confirm-admin-pin').value.trim();
+
+      if (newPin.length < 4) {
+        showToast('PIN minimal harus 4 digit angka.', 'warning');
+        return;
+      }
+      if (newPin !== confirmPin) {
+        showToast('Konfirmasi PIN baru tidak cocok!', 'error');
+        return;
+      }
+
+      appState.adminPin = newPin;
+      document.getElementById('new-admin-pin').value = '';
+      document.getElementById('confirm-admin-pin').value = '';
+      addHistoryLog('UBAH PIN ADMIN', 'PIN keamanan akses Menu Admin diperbarui.');
+      persistState();
+      refreshAllUI();
+      showToast('PIN Admin baru berhasil disimpan!', 'success');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const styles = {
+        success: 'bg-emerald-900 text-white border-emerald-500',
+        warning: 'bg-amber-900 text-white border-amber-400',
+        error: 'bg-rose-900 text-white border-rose-500',
+        info: 'bg-navy-900 text-white border-slate-600'
+      };
+      const icons = {
+        success: 'check-circle-2',
+        warning: 'alert-triangle',
+        error: 'x-octagon',
+        info: 'info'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium animate-fade-in ${styles[type] || styles.info}`;
+      toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span class="flex-1">${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 10. INITIALIZATION ON WINDOW LOAD
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      document.getElementById('period-month').value = String(appState.period.month);
+      document.getElementById('period-year').value = String(appState.period.year);
+      document.getElementById('kop-puskesmas').value = appState.kop.puskesmas;
+      document.getElementById('kop-kepala').value = appState.kop.kepala;
+
+      await initSupabaseOnBoot();
+
+      const sched = ensureCurrentPeriodSchedule();
+      const hasAnyDuty = Object.values(sched.days).some(d =>
+        (d.POLI?.length || d.SKRINING?.length || d.UGD_PAGI?.length || d.JAGA_SORE?.length)
+      );
+      if (!hasAnyDuty) {
+        generateScheduleInternal(false, true);
+      }
+
+      navigate('dashboard');
+      refreshAllUI();
+      if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+    });
+  </script>
+</body>
+</html>
